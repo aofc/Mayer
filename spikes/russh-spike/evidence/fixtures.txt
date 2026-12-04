@@ -1,0 +1,28 @@
+user_cert_short-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com user certificate
+        Public key: ED25519-CERT SHA256:cso0ja54kDjVDE9Oz2tWTM+j4AV4xIsARIaf3YMNHPk
+        Signing CA: ED25519 SHA256:bbMZFZ4sPFJGND0LgiwyTxQ4jReE4q48eU/6tp0o+Xo (using ssh-ed25519)
+        Key ID: "spike-short-lived"
+        Serial: 0
+        Valid: from 2026-12-04T08:07:29 to 2026-12-04T08:18:29
+        Principals: 
+                spike
+        Critical Options: (none)
+        Extensions: 
+                permit-X11-forwarding
+                permit-agent-forwarding
+                permit-port-forwarding
+                permit-pty
+                permit-user-rc
+ssh_host_ed25519_key-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com host certificate
+        Public key: ED25519-CERT SHA256:i1rAkkhgQljEhmQZM4GZXS62ychb1uKO6VCnuVvEqZY
+        Signing CA: ED25519 SHA256:Xcxk2isqbVwOv82fajtrpkW2LRHZFp0j5A+K2VBIgYg (using ssh-ed25519)
+        Key ID: "sshd-spike-host"
+        Serial: 0
+        Valid: from 2026-12-04T08:03:29 to 2026-12-04T09:08:29
+        Principals: 
+                sshd.spike.test
+        Critical Options: (none)
+        Extensions: (none)
+fixtures OK dans /Users/robin/ssh-spikes/russh-spike/fixtures

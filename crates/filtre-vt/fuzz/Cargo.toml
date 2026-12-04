@@ -1,0 +1,31 @@
+[package]
+name = "filtre-vt-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.filtre-vt]
+path = ".."
+
+[[bin]]
+name = "filtre"
+path = "fuzz_targets/filtre.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "collage"
+path = "fuzz_targets/collage.rs"
+test = false
+doc = false
+bench = false
+
+# Espace de travail séparé : la cible de fuzzing ne fait pas partie de la crate.
+[workspace]

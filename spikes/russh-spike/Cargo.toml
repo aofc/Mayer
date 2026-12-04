@@ -1,0 +1,32 @@
+[package]
+name = "russh-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Spike M1 : dérisquage de russh pour un client SSH desktop"
+
+[features]
+# Le backend crypto de russh : exactement un des deux doit être actif.
+# russh 0.65.4 n'offre PAS de backend OpenSSL (voir RAPPORT.md, point 1).
+default = ["backend-aws-lc", "openssl-static"]
+backend-aws-lc = ["russh/aws-lc-rs"]
+backend-ring = ["russh/ring"]
+# Lie OpenSSL 3.5 LTS statiquement (openssl-src vendored, version épinglée)
+# dans le même binaire, pour prouver que la cohabitation fonctionne.
+# NB : russh n'appelle jamais OpenSSL.
+openssl-static = ["dep:openssl", "dep:openssl-src"]
+
+[dependencies]
+russh = { version = "=0.65.4", default-features = false, features = ["rsa"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "net", "io-util"] }
+anyhow = "1"
+sha2 = "0.11"
+ed25519-dalek = { version = "3", features = ["rand_core"] }
+p256 = { version = "0.14", features = ["ecdsa"] }
+openssl = { version = "0.10", features = ["vendored"], optional = true }
+# Épinglage explicite d'OpenSSL 3.5.x LTS : sans ça, `vendored` tire
+# openssl-src 400.x = OpenSSL 4.0 (non LTS).
+openssl-src = { version = "=300.5.5", optional = true }
+
+[dev-dependencies]
+env_logger = "0.11"

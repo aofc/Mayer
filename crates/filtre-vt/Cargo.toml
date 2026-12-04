@@ -1,0 +1,19 @@
+[package]
+name = "filtre-vt"
+version = "0.1.0"
+edition = "2024"
+description = "Filtre de sécurité (liste blanche) pour le flux VT/ANSI reçu d'un serveur SSH, avant rendu."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+[dependencies]
+# Sans `std` : le tampon OSC interne de vte est alors borné (ArrayVec),
+# ce qui empêche un serveur de faire croître la mémoire avec un OSC non terminé.
+vte = { version = "0.15", default-features = false }
+
+[dev-dependencies]
+proptest = "1.12.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

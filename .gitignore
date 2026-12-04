@@ -1,0 +1,11 @@
+target/
+**/target/
+# Fuzzing : corpus et artefacts régénérables
+crates/filtre-vt/fuzz/corpus/
+crates/filtre-vt/fuzz/artifacts/
+crates/filtre-vt/fuzz/coverage/
+# Spike russh : clés et certificats de test régénérés par scripts/gen-fixtures.sh,
+# copie locale des sources de russh pour lecture
+spikes/russh-spike/fixtures/
+spikes/russh-spike/.src/
+.DS_Store

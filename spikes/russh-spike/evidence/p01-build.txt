@@ -1,0 +1,90 @@
+== Point 1 : backend crypto / OpenSSL ==
+--- features russh 0.65.4 (Cargo.toml publié) ---
+[features]
+_bench = ["dep:criterion"]
+aws-lc-rs = ["dep:aws-lc-rs"]
+default = [
+    "flate2",
+    "aws-lc-rs",
+    "rsa",
+]
+des = ["dep:des"]
+dsa = ["ssh-key/dsa"]
+ring = ["dep:ring"]
+rsa = [
+    "dep:rsa",
+    "dep:pkcs1",
+    "ssh-key/rsa",
+]
+serde = ["ssh-key/serde"]
+
+[lib]
+--- build SANS backend (ni ring ni aws-lc-rs) ---
+error: `russh` requires enabling either the `ring` or `aws-lc-rs` feature as a crypto backend.
+91 | / compile_error!(
+92 | |     "`russh` requires enabling either the `ring` or `aws-lc-rs` feature as a crypto backend."
+error: could not compile `russh` (lib) due to 1 previous error
+--- build backend-aws-lc + openssl-static ---
+    Finished `release` profile [optimized] target(s) in 0.05s
+russh            : 0.65.4
+backend crypto   : aws-lc-rs
+OpenSSL statique : OpenSSL 3.5.5 27 Jan 2026 (OPENSSL_VERSION_NUMBER=0x30500050)
+taille binaire : 5.4M
+dépendances dynamiques :
+  	linux-vdso.so.1 (0x0000ffffa7b9c000)
+  	libgcc_s.so.1 => /usr/lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ffffa76e0000)
+  	libm.so.6 => /usr/lib/aarch64-linux-gnu/libm.so.6 (0x0000ffffa7610000)
+  	libc.so.6 => /usr/lib/aarch64-linux-gnu/libc.so.6 (0x0000ffffa7430000)
+  	/lib/ld-linux-aarch64.so.1 (0x0000ffffa7ba0000)
+russh dépend-il d'openssl-sys ? :
+  openssl-sys v0.9.118
+  └── openssl v0.10.82
+      └── russh-spike v0.1.0 (/Users/robin/ssh-spikes/russh-spike)
+crates crypto effectivement utilisées par russh :
+  │   ├── aes v0.9.4
+  │   ├── aws-lc-rs v1.19.0
+  │   ├── curve25519-dalek v5.1.0 (*)
+  │   ├── ecdsa v0.17.0 (*)
+  │   ├── ed25519-dalek v3.0.0 (*)
+  │   ├── elliptic-curve v0.14.3 (*)
+  │   ├── hmac v0.13.0
+  │   ├── ml-kem v0.3.4
+  │   ├── p256 v0.14.0 (*)
+  │   ├── p384 v0.14.0
+  │   ├── p521 v0.14.0
+  │   ├── rsa v0.10.0
+  │   ├── sha1 v0.11.0
+  │   ├── sha2 v0.11.3 (*)
+  │   ├── ssh-key v0.7.0-rc.12
+--- build backend-ring + openssl-static ---
+    Finished `release` profile [optimized] target(s) in 0.04s
+russh            : 0.65.4
+backend crypto   : ring
+OpenSSL statique : OpenSSL 3.5.5 27 Jan 2026 (OPENSSL_VERSION_NUMBER=0x30500050)
+taille binaire : 5.4M
+dépendances dynamiques :
+  	linux-vdso.so.1 (0x0000ffff8ce4c000)
+  	libgcc_s.so.1 => /usr/lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ffff8c990000)
+  	libm.so.6 => /usr/lib/aarch64-linux-gnu/libm.so.6 (0x0000ffff8c8c0000)
+  	libc.so.6 => /usr/lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff8c6e0000)
+  	/lib/ld-linux-aarch64.so.1 (0x0000ffff8ce50000)
+russh dépend-il d'openssl-sys ? :
+  openssl-sys v0.9.118
+  └── openssl v0.10.82
+      └── russh-spike v0.1.0 (/Users/robin/ssh-spikes/russh-spike)
+crates crypto effectivement utilisées par russh :
+  │   ├── aes v0.9.4
+  │   ├── curve25519-dalek v5.1.0 (*)
+  │   ├── ecdsa v0.17.0 (*)
+  │   ├── ed25519-dalek v3.0.0 (*)
+  │   ├── elliptic-curve v0.14.3 (*)
+  │   ├── hmac v0.13.0
+  │   ├── ml-kem v0.3.4
+  │   ├── p256 v0.14.0 (*)
+  │   ├── p384 v0.14.0
+  │   ├── p521 v0.14.0
+  │   ├── ring v0.17.14
+  │   ├── rsa v0.10.0
+  │   ├── sha1 v0.11.0
+  │   ├── sha2 v0.11.3 (*)
+  │   ├── ssh-key v0.7.0-rc.12

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc cbee2aa644433a6f36dbf323e8b1402d2bb331da4f5dcc36b92542fb7bf49054 # shrinks to e = [49, 51, 51, 55, 59, 70, 105, 108, 101, 61, 110, 97, 109, 101, 61, 89, 81, 61, 61, 58, 65, 65], p = Politique { titres: true, longueur_max_titre: 256, rapports_etat: false, requetes_couleurs: false, presse_papiers_ecriture: false, hyperliens: Retirer, notifications: false, sixel: false, taille_max_sixel: 4194304, detection_binaire: true, seuil_reprise_binaire: 2048 }
