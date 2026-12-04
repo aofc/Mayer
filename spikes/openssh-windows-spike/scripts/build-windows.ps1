@@ -117,7 +117,7 @@ function Build-OpenSSH {
     Import-VcVars
     $t0 = Get-Date
     $log = Join-Path $B 'msbuild-ssh.log'
-    msbuild (Join-Path $sol 'Win32-OpenSSH.sln') /t:ssh /m /nologo /v:minimal `
+    msbuild (Join-Path $sol 'Win32-OpenSSH.sln') /t:core\ssh /m /nologo /v:minimal `
         /p:Configuration=Release /p:Platform=x64 `
         /p:VcpkgEnabled=false /p:VcpkgEnableManifest=false /p:ZLibName= `
         "/flp:LogFile=$log;Verbosity=normal" | Tee-Object -Variable out | Select-Object -Last 40
