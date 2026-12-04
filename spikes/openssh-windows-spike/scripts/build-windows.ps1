@@ -128,7 +128,10 @@ function Build-OpenSSH {
     # Certains projets (openbsd_compat…) n'ont pas le dossier vcpkg dans leurs
     # chemins d'inclusion : ils comptent sur l'intégration vcpkg. cl.exe et
     # link.exe lisent aussi les variables CL et LINK.
-    $env:CL = "/I`"$vi\include`""
+    # OPENSSL_SUPPRESS_DEPRECATED : les API EC_KEY/RSA dépréciées en 3.0 sont
+    # encore utilisées par OpenSSH (sous Linux : simples avertissements) ;
+    # SDLCheck fait de C4996 une erreur.
+    $env:CL = "/I`"$vi\include`" /DOPENSSL_SUPPRESS_DEPRECATED"
     $env:LINK = "/LIBPATH:`"$vi\lib`""
     $t0 = Get-Date
     $log = Join-Path $B 'msbuild-ssh.log'
