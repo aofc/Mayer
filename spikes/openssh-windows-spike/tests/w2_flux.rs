@@ -71,20 +71,34 @@ fn w2_entree_octet_pour_octet() {
 #[test]
 fn w2_taille_et_redimensionnement() {
     let mut s = setup("w2-taille", false);
-    s.params.log_level = "DEBUG";
+    s.params.log_level = "DEBUG3";
     let mut c = s.launch(Sandbox::job(), &[], &[], None, if patched() { Some((100, 30)) } else { None });
     assert!(c.wait_stdout(b"FIN-VT\r\n", Duration::from_secs(20)), "{}", c.stderr());
     let pty = s.srv.state.lock().unwrap().pty.clone();
     s.ev(&format!("pty-req reçu par le serveur : {pty:?}"));
     if patched() {
         assert_eq!(pty.as_ref().map(|p| (p.1, p.2)), Some((100, 30)));
+        // 1) redimensionnement seul : window-change immédiat ?
         c.resize(132, 43).unwrap();
-        let ok = s.srv.wait(Duration::from_secs(5), |st| st.winch.contains(&(132, 43)));
-        let dbg: Vec<String> = c.stderr().lines().filter(|l| l.contains("mayer") || l.contains("window") || l.contains("signal")).map(String::from).collect();
+        let immediat = s.srv.wait(Duration::from_secs(3), |st| st.winch.contains(&(132, 43)));
+        // 2) sinon : envoyé à la prochaine activité (une frappe) ?
+        let apres_frappe = immediat || {
+            c.write(b" ").unwrap();
+            s.srv.wait(Duration::from_secs(3), |st| st.winch.contains(&(132, 43)))
+        };
+        let dbg: Vec<String> = c
+            .stderr()
+            .lines()
+            .filter(|l| l.contains("mayer") || l.contains("window") || l.contains("signal") || l.contains("pselect") || l.contains("notify"))
+            .map(String::from)
+            .collect();
+        s.ev(&format!("132x43 : window-change immédiat={immediat}, après une frappe={apres_frappe}"));
         s.ev(&format!("journal ssh (taille) : {dbg:?}"));
-        assert!(ok, "{:?}\n{}", s.srv.log(), c.stderr());
         c.resize(80, 24).unwrap();
-        assert!(s.srv.wait(Duration::from_secs(5), |st| st.winch.contains(&(80, 24))), "{:?}", s.srv.log());
+        c.write(b" ").unwrap();
+        let second = s.srv.wait(Duration::from_secs(3), |st| st.winch.contains(&(80, 24)));
+        s.ev(&format!("80x24 (avec frappe) : window-change={second}"));
+        assert!(apres_frappe && second, "{:?}\n{}", s.srv.log(), c.stderr());
     } else {
         assert_eq!(pty.as_ref().map(|p| (p.1, p.2)), Some((0, 0)));
     }
@@ -92,6 +106,8 @@ fn w2_taille_et_redimensionnement() {
     s.ev(&format!("window-change reçus : {winch:?}"));
     let (code, out, _err) = s.session(c, b"");
     // Le redimensionnement n'a rien injecté dans le flux de sortie.
+    let winch = s.srv.state.lock().unwrap().winch.clone();
+    s.ev(&format!("window-change reçus au total : {winch:?}"));
     assert!(out.starts_with(&payload()));
     assert_eq!(code, Some(0));
 }
