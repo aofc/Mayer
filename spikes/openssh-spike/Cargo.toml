@@ -1,0 +1,32 @@
+[package]
+name = "openssh-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Spike : le CLIENT OpenSSH (compilé contre OpenSSL 3.5 LTS) comme moteur SSH encadré, piloté par Mayer"
+
+# Spike autonome : son propre workspace (hors du workspace racine).
+[workspace]
+
+[[bin]]
+name = "vault"
+path = "src/bin/vault.rs"
+
+[[bin]]
+name = "mayer-ssh"
+path = "src/bin/mayer-ssh.rs"
+
+[[bin]]
+name = "evil-server"
+path = "src/bin/evil-server.rs"
+
+[dependencies]
+anyhow = "1"
+libc = "0.2"
+# Coffre de test : lié au MÊME libcrypto.a 3.5 LTS que ssh (.cargo/config.toml).
+openssl = "0.10"
+# Filtre VT du produit, utilisé tel quel (dépendance par chemin, lecture seule).
+filtre-vt = { path = "../../crates/filtre-vt" }
+# Serveur MALVEILLANT de test uniquement (ouvre des canaux non demandés).
+russh = "=0.65.4"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "net", "io-util"] }

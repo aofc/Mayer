@@ -1,0 +1,12 @@
+openssl-3.5.10.tar.gz: OK
+gpgv: Signature made Thu Apr 23 12:07:30 2026 EST
+gpgv:                using RSA key F6ECB3762474EDA9D21B7022871920D1991BC93C
+gpgv: Good signature from "Ubuntu Archive Automatic Signing Key (2018) <ftpmaster@ubuntu.com>"
+Sources.xz: OK
+openssh_10.2p1-2ubuntu3.debian.tar.xz: OK
+gpgv: Signature made Tue Apr 14 17:14:24 2026 EST
+gpgv:                using RSA key 7168B983815A5EEF59A4ADFD2A3F414E736060BA
+gpgv: Good signature from "Damien Miller <djm@mindrot.org>"
+Good "git" signature for djm@mindrot.org with ECDSA-SK key SHA256:JDubEpIXO0CfnM+iagFQce4MiJJDqTvgbBR80SuRwTQ
+d449e662b6b8b8cb20e852d8084c269af1c5e8f1
+sources vérifiées

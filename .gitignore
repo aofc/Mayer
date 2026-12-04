@@ -14,3 +14,8 @@ spikes/russh-spike/.src/
 spikes/libssh-spike/fixtures/
 spikes/libssh-spike/third_party/
 spikes/libssh-spike/build/
+# Spike OpenSSH : clés de test (scripts/gen-fixtures.sh), sources tierces
+# vérifiées (OpenSSL, OpenSSH portable) et artefacts de build
+spikes/openssh-spike/fixtures/
+spikes/openssh-spike/third_party/
+spikes/openssh-spike/build/

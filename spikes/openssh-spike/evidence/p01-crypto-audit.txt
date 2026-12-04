@@ -1,0 +1,43 @@
+=== openssh-vanilla : OpenSSH_10.6p2, OpenSSL 3.5.10 1 Dec 2026
+  X25519 de référence (smult_curve25519_ref : squeeze/mult)PRÉSENT (2 symboles)
+  ML-KEM-768 libcrux (libcrux_ml_kem_*)                     PRÉSENT (24 symboles)
+  ML-DSA libcrux (libcrux_ml_dsa_*, ssh-mldsa44-ed25519)    PRÉSENT (20 symboles)
+  sntrup761 (crypto_kem_sntrup761_*)                        PRÉSENT (3 symboles)
+  UMAC (umac_new, umac128_new ; AES via OpenSSL)            PRÉSENT (2 symboles)
+  bcrypt_pbkdf + Blowfish (clés privées chiffrées)       PRÉSENT (2 symboles)
+  ChaCha20 interne (chacha_encrypt_bytes)                   absent
+  AES interne (rijndaelEncrypt)                             absent
+  SHA-2 interne (SHA256Init/SHA512Init compat)              absent
+  Ed25519 de référence (ed25519.c : crypto_sign_ed25519_ref*)absent
+  crypto_scalarmult_curve25519       défini dans smult_curve25519_ref.o (références EVP_/RAND_ de l'objet : 0)
+  crypto_kem_mlkem768_enc            défini dans libcrux-mlkem-mldsa.o (références EVP_/RAND_ de l'objet : 0)
+  poly1305_auth                      défini dans poly1305.o (références EVP_/RAND_ de l'objet : 0)
+  crypto_sign_ed25519_detached       défini dans ed25519-openssl.o (références EVP_/RAND_ de l'objet : 15)
+  arc4random_buf                     importé de la glibc (arc4random_buf@GLIBC_2.36)
+=== openssh : OpenSSH_10.6p2, OpenSSL 3.5.10 1 Dec 2026
+  X25519 de référence (smult_curve25519_ref : squeeze/mult)absent
+  ML-KEM-768 libcrux (libcrux_ml_kem_*)                     absent
+  ML-DSA libcrux (libcrux_ml_dsa_*, ssh-mldsa44-ed25519)    PRÉSENT (17 symboles)
+  sntrup761 (crypto_kem_sntrup761_*)                        PRÉSENT (3 symboles)
+  UMAC (umac_new, umac128_new ; AES via OpenSSL)            PRÉSENT (2 symboles)
+  bcrypt_pbkdf + Blowfish (clés privées chiffrées)       PRÉSENT (2 symboles)
+  ChaCha20 interne (chacha_encrypt_bytes)                   absent
+  AES interne (rijndaelEncrypt)                             absent
+  SHA-2 interne (SHA256Init/SHA512Init compat)              absent
+  Ed25519 de référence (ed25519.c : crypto_sign_ed25519_ref*)absent
+  crypto_scalarmult_curve25519       défini dans mayer-openssl-crypto.o (références EVP_/RAND_ de l'objet : 27)
+  crypto_kem_mlkem768_enc            défini dans mayer-openssl-crypto.o (références EVP_/RAND_ de l'objet : 27)
+  poly1305_auth                      défini dans mayer-openssl-crypto.o (références EVP_/RAND_ de l'objet : 27)
+  crypto_sign_ed25519_detached       défini dans ed25519-openssl.o (références EVP_/RAND_ de l'objet : 15)
+  arc4random_buf                     défini dans mayer-openssl-crypto.o (références EVP_/RAND_ de l'objet : 27)
+=== Fonctions OpenSSL appelées par le code OpenSSH (variante Mayer)
+  184 symboles OpenSSL importés (liste : evidence/p01-openssl-imports.txt)
+  dont nouveaux via le patch : EVP_MAC_CTX_free EVP_MAC_CTX_new EVP_MAC_fetch EVP_MAC_final EVP_MAC_init EVP_MAC_update EVP_PKEY_CTX_free EVP_PKEY_CTX_new EVP_PKEY_CTX_new_from_name EVP_PKEY_CTX_new_from_pkey EVP_PKEY_decapsulate EVP_PKEY_decapsulate_init EVP_PKEY_derive EVP_PKEY_derive_init EVP_PKEY_derive_set_peer_ex EVP_PKEY_encapsulate EVP_PKEY_encapsulate_init EVP_PKEY_free EVP_PKEY_get_raw_private_key EVP_PKEY_get_raw_public_key EVP_PKEY_keygen EVP_PKEY_keygen_init EVP_PKEY_new_raw_private_key EVP_PKEY_new_raw_private_key_ex EVP_PKEY_new_raw_public_key EVP_PKEY_new_raw_public_key_ex RAND_bytes 
+=== Une seule libcrypto, liée statiquement
+  openssh-vanilla : définitions de OPENSSL_init_crypto = 1 ; ldd : linux-vdso.so.1 libc.so.6 /lib/ld-linux-aarch64.so.1 
+  openssh : définitions de OPENSSL_init_crypto = 1 ; ldd : linux-vdso.so.1 libc.so.6 /lib/ld-linux-aarch64.so.1 
+=== Algorithmes connus du client (variante Mayer)
+  -Q kex : diffie-hellman-group1-sha1 diffie-hellman-group14-sha1 diffie-hellman-group14-sha256 diffie-hellman-group16-sha512 diffie-hellman-group18-sha512 diffie-hellman-group-exchange-sha1 diffie-hellman-group-exchange-sha256 ecdh-sha2-nistp256 ecdh-sha2-nistp384 ecdh-sha2-nistp521 mlkem768nistp256-sha256 curve25519-sha256 curve25519-sha256@libssh.org sntrup761x25519-sha512 sntrup761x25519-sha512@openssh.com mlkem768x25519-sha256 
+  -Q cipher : 3des-cbc aes128-cbc aes192-cbc aes256-cbc aes128-ctr aes192-ctr aes256-ctr aes128-gcm@openssh.com aes256-gcm@openssh.com chacha20-poly1305@openssh.com 
+  -Q mac : hmac-sha1 hmac-sha1-96 hmac-sha2-256 hmac-sha2-512 hmac-md5 hmac-md5-96 umac-64@openssh.com umac-128@openssh.com hmac-sha1-etm@openssh.com hmac-sha1-96-etm@openssh.com hmac-sha2-256-etm@openssh.com hmac-sha2-512-etm@openssh.com hmac-md5-etm@openssh.com hmac-md5-96-etm@openssh.com umac-64-etm@openssh.com umac-128-etm@openssh.com 
+  -Q key : ssh-ed25519 ssh-ed25519-cert-v01@openssh.com sk-ssh-ed25519@openssh.com sk-ssh-ed25519-cert-v01@openssh.com ssh-mldsa44-ed25519 ssh-mldsa44-ed25519-cert ecdsa-sha2-nistp256 ecdsa-sha2-nistp256-cert-v01@openssh.com ecdsa-sha2-nistp384 ecdsa-sha2-nistp384-cert-v01@openssh.com ecdsa-sha2-nistp521 ecdsa-sha2-nistp521-cert-v01@openssh.com sk-ecdsa-sha2-nistp256@openssh.com sk-ecdsa-sha2-nistp256-cert-v01@openssh.com ssh-rsa ssh-rsa-cert-v01@openssh.com 

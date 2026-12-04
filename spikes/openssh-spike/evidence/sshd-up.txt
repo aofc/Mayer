@@ -1,0 +1,2 @@
+OpenSSH_10.2p1, OpenSSL 3.5.9 29 Sep 2026
+IP interne du sshd principal : 172.18.0.2

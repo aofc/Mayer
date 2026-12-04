@@ -1,0 +1,75 @@
+diff --git a/ssh.c b/ssh.c
+index fe660ef..97f4479 100644
+--- a/ssh.c
++++ b/ssh.c
+@@ -111,6 +111,17 @@ static char **saved_av;
+ /* Flag indicating whether debug mode is on.  May be set on the command line. */
+ int debug_flag = 0;
+ 
++#ifdef MAYER_TRANSPORT_FD
++/*
++ * Mayer : transport hérité. Si MAYER_SSH_TRANSPORT=fd3 et que le descripteur
++ * 3 est ouvert, il est conservé et, avec « ProxyCommand - », sert de
++ * connexion au serveur (au lieu de stdin/stdout). Le processus parent (Mayer)
++ * ouvre lui-même la connexion TCP ou fournit l'extrémité d'un saut (-W) :
++ * ssh n'a alors besoin d'aucun accès réseau.
++ */
++int mayer_transport_fd = -1;
++#endif
++
+ /* Flag indicating whether a tty should be requested */
+ int tty_flag = 0;
+ 
+@@ -643,7 +654,21 @@ main(int ac, char **av)
+ 	 * Discard other fds that are hanging around. These can cause problem
+ 	 * with backgrounded ssh processes started by ControlPersist.
+ 	 */
++#ifdef MAYER_TRANSPORT_FD
++	{
++		const char *t = getenv("MAYER_SSH_TRANSPORT");
++
++		if (t != NULL && strcmp(t, "fd3") == 0 &&
++		    fcntl(STDERR_FILENO + 1, F_GETFD) != -1) {
++			mayer_transport_fd = STDERR_FILENO + 1;
++			(void)fcntl(mayer_transport_fd, F_SETFD, FD_CLOEXEC);
++			closefrom(STDERR_FILENO + 2);
++		} else
++			closefrom(STDERR_FILENO + 1);
++	}
++#else
+ 	closefrom(STDERR_FILENO + 1);
++#endif
+ 
+ 	__progname = ssh_get_progname(av[0]);
+ 
+diff --git a/sshconnect.c b/sshconnect.c
+index 3349d8e..f1ed14e 100644
+--- a/sshconnect.c
++++ b/sshconnect.c
+@@ -65,6 +65,9 @@ static pid_t proxy_command_pid = 0;
+ /* import */
+ extern int debug_flag;
+ extern Options options;
++#ifdef MAYER_TRANSPORT_FD
++extern int mayer_transport_fd;
++#endif
+ extern char *__progname;
+ 
+ static int show_other_keys(struct hostkeys *, struct sshkey *);
+@@ -580,8 +583,14 @@ ssh_connect(struct ssh *ssh, const char *host, const char *host_arg,
+ 		return ssh_connect_direct(ssh, host, addrs, hostaddr, port,
+ 		    connection_attempts, timeout_ms, want_keepalive);
+ 	} else if (strcmp(options.proxy_command, "-") == 0) {
+-		if ((in = dup(STDIN_FILENO)) == -1 ||
+-		    (out = dup(STDOUT_FILENO)) == -1) {
++		int fdin = STDIN_FILENO, fdout = STDOUT_FILENO;
++
++#ifdef MAYER_TRANSPORT_FD
++		if (mayer_transport_fd != -1)
++			fdin = fdout = mayer_transport_fd;
++#endif
++		if ((in = dup(fdin)) == -1 ||
++		    (out = dup(fdout)) == -1) {
+ 			if (in >= 0)
+ 				close(in);
+ 			error_f("dup() in/out failed");

@@ -1,0 +1,35 @@
+
+running 4 tests
+=== LogLevel ERROR
+  succès, statut distant 7     code=7    stderr: ""
+  clé d'hôte inconnue          code=255  stderr: "No ED25519 host key is known for sshd.spike.test and you have requested strict checking."
+  clé d'hôte CHANGÉE           code=255  stderr: "IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!"
+  authentification refusée     code=255  stderr: "spike@127.0.0.1: Permission denied (publickey)."
+  port fermé                   code=255  stderr: "ssh: connect to host 127.0.0.1 port 24999: Connection refused"
+  pas d'algorithme commun      code=255  stderr: ""
+=== LogLevel VERBOSE
+  succès, statut distant 7     code=7    stderr: "Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using \"publickey\"."
+  clé d'hôte inconnue          code=255  stderr: "No ED25519 host key is known for sshd.spike.test and you have requested strict checking."
+  clé d'hôte CHANGÉE           code=255  stderr: "IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!"
+  authentification refusée     code=255  stderr: "spike@127.0.0.1: Permission denied (publickey)."
+  port fermé                   code=255  stderr: "ssh: connect to host 127.0.0.1 port 24999: Connection refused"
+  pas d'algorithme commun      code=255  stderr: "Unable to negotiate with 127.0.0.1 port 24222: no matching host key type found. Their offer: ssh-rsa"
+.  hôte inconnu : code=Some(255) ; événements coffre = 0
+  hôte connu : code=Some(0)
+    vault[303823] EXTENSION session-bind@openssh.com : hôte=ssh-ed25519-cert-v01@openssh.com SHA256:JXUNTAFahIbl7sP3bs+BBWAOWkVNwplySxyQm4FvG0w session_id=f0d072644ce4a2ea… forwarding=0
+    vault[303823] REQUEST_IDENTITIES -> 1 identité(s)
+    vault[303823] SIGN accordé : identité=ed25519 user=spike alg=ssh-ed25519 session_id=f0d072644ce4a2ea… hostbound=ssh-ed25519-cert-v01@openssh.com SHA256:JXUNTAFahIbl7sP3bs+BBWAOWkVNwplySxyQm4FvG0w flags=0x0 (510 octets signés par OpenSSL)
+.--- découverte de la clé d'hôte : code=Some(255)
+  ssh stderr | Warning: Permanently added 'sshd.spike.test' (ED25519) to the list of known hosts.
+  ssh stderr | spike@127.0.0.1: Permission denied (publickey).
+  known_hosts temporaire : sshd.spike.test ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICQYogN51zs4Q3BIo6NQTDUEtfYKb4CrzXyVUWNqPao+
+
+.--- redimensionnement (TIOCSWINSZ -> SIGWINCH -> window-change) : code=Some(0)
+  rendu (après filtre-vt) : "30 100\r\n43 132"
+  ssh stderr | Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using "publickey".
+  ssh stderr | Connection to 127.0.0.1 closed.
+  ssh stderr | Transferred: sent 3744, received 3964 bytes, in 1.0 seconds
+  ssh stderr | Bytes per second: sent 3716.5, received 3934.9
+.
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.02s
+

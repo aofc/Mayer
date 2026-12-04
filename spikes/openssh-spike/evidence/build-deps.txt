@@ -1,0 +1,26 @@
+OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)
+built on: Fri Dec  4 14:39:20 2026 UTC
+### variante vanilla
+              Random number source: OpenSSL internal ONLY
+                   PKCS#11 support: disabled by user
+                  U2F/FIDO support: yes
+Preprocessor flags: -I/Users/robin/mayer/spikes/openssh-spike/build/prefix/include  -D_XOPEN_SOURCE=600 -D_BSD_SOURCE -D_DEFAULT_SOURCE -D_GNU_SOURCE -DOPENSSL_API_COMPAT=0x10100000L
+         Libraries: 
+     +for channels: -lcrypto 
+-rwxr-xr-x 1 agent agent 9460480 Dec  4 10:06 ssh
+OpenSSH_10.6p2, OpenSSL 3.5.10 1 Dec 2026
+	linux-vdso.so.1 (0x0000ffff9bf4c000)
+	libc.so.6 => /usr/lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff9b7b0000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ffff9bf50000)
+### variante Mayer (patch crypto OpenSSL)
+              Random number source: OpenSSL internal ONLY
+                   PKCS#11 support: disabled by user
+                  U2F/FIDO support: yes
+Preprocessor flags: -I/Users/robin/mayer/spikes/openssh-spike/build/prefix/include  -DMAYER_OPENSSL_CRYPTO -DMAYER_TRANSPORT_FD -D_XOPEN_SOURCE=600 -D_BSD_SOURCE -D_DEFAULT_SOURCE -D_GNU_SOURCE -DOPENSSL_API_COMPAT=0x10100000L
+         Libraries: 
+     +for channels: -lcrypto 
+-rwxr-xr-x 1 agent agent 9241776 Dec  4 10:07 ssh
+OpenSSH_10.6p2, OpenSSL 3.5.10 1 Dec 2026
+	linux-vdso.so.1 (0x0000ffffbe85c000)
+	libc.so.6 => /usr/lib/aarch64-linux-gnu/libc.so.6 (0x0000ffffbe0c0000)
+	/lib/ld-linux-aarch64.so.1 (0x0000ffffbe860000)

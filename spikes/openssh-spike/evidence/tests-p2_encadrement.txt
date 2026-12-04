@@ -1,0 +1,148 @@
+
+running 13 tests
+  -G | permitlocalcommand no
+  -G | clearallforwardings yes
+  -G | forwardagent no
+  -G | forwardx11 no
+  -G | escapechar none
+  -G | controlmaster false
+  -G | batchmode yes
+  -G | globalknownhostsfile none
+  -G | identityfile none
+  -G | stricthostkeychecking true
+  -G | enableescapecommandline no
+  -G | tunnel false
+  -G | permitremoteopen none
+  -G | requiredrsasize 3072
+  -G | canonicalizehostname false
+  -G | hostkeyalias sshd.spike.test
+  -G | (aucune ligne « proxycommand »)
+  -G | (aucune ligne « localcommand »)
+  -G | (aucune ligne « knownhostscommand »)
+  -G | (aucune ligne « localforward »)
+  -G | (aucune ligne « remoteforward »)
+  -G | (aucune ligne « dynamicforward »)
+  -G | (aucune ligne « sendenv »)
+  -G | (aucune ligne « setenv »)
+.  contrôle (ssh sans -F) : Match exec exécuté = true
+  Mayer (-F) : Match exec exécuté = false ; user effectif = Some("user spike")
+  chemin système compilé : /nonexistent/mayer-etc/ssh_config
+.--- ProxyCommand injecté : SANS bac à sable exécuté=true (code Some(255)) ; AVEC bac à sable exécuté=false (code Some(255))
+  ssh stderr (bac à sable) | fork failed: Operation not permitted
+--- LocalCommand injecté : SANS bac à sable exécuté=true (code Some(0)) ; AVEC bac à sable exécuté=false (code Some(255))
+  ssh stderr (bac à sable) | Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using "publickey".
+  ssh stderr (bac à sable) | fork failed: Operation not permitted
+--- KnownHostsCommand injecté : SANS bac à sable exécuté=true (code Some(0)) ; AVEC bac à sable exécuté=false (code Some(0))
+  ssh stderr (bac à sable) | KnownHostsCommand-HOSTNAME: fork: Operation not permitted
+  ssh stderr (bac à sable) | Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using "publickey".
+  ssh stderr (bac à sable) | Connection to 127.0.0.1 closed.
+--- Match exec injecté : SANS bac à sable exécuté=true (code Some(0)) ; AVEC bac à sable exécuté=false (code Some(255))
+  ssh stderr (bac à sable) | execute_in_shell: fork: Operation not permitted
+.  contrôle (env pollué, BatchMode no, ask) : askpass exécuté=true code=Some(0)
+  env pollué + bac à sable : askpass exécuté=false code=Some(255) ; stderr=Some("ssh_askpass: fork: Operation not permitted")
+--- Mayer : env vidé, BatchMode yes, StrictHostKeyChecking yes : code=Some(255)
+  ssh stderr | No ED25519 host key is known for sshd.spike.test and you have requested strict checking.
+  ssh stderr | Host key verification failed.
+.--- EscapeChar none : séquences reçues par le serveur : code=Some(0)
+  rendu (après filtre-vt) : "PRET\r\n  \\r   ~   .  \\r   ~   C  \\r   ~   &  \\r   ~   ?  \\r   ~   R\nFIN-OD"
+  ssh stderr | Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using "publickey".
+  ssh stderr | Connection to 127.0.0.1 closed.
+  ssh stderr | Transferred: sent 3760, received 4048 bytes, in 0.4 seconds
+  ssh stderr | Bytes per second: sent 9211.3, received 9916.9
+--- contrôle -e ~ : code=Some(255) ; FIN-OD reçu=false ; stderr=Some("Bytes per second: sent 9095.2, received 9389.8")
+.--- serveur malveillant : code=Some(0)
+  rendu (après filtre-vt) : "debut\r\nlientexte-sur\r\nFIN-EVIL"
+  ssh stderr | Authenticated to 127.0.0.1 ([127.0.0.1]:24900) using "publickey".
+  ssh stderr | Warning: ssh server tried agent forwarding.
+  ssh stderr | Warning: this is probably a break-in attempt by a malicious server.
+  ssh stderr | Warning: ssh server tried X11 forwarding.
+  ssh stderr | Warning: this is probably a break-in attempt by a malicious server.
+  ssh stderr | WARNING: Server requests forwarding for unknown listen_port 2222
+  ssh stderr | WARNING: Server requests forwarding for unknown path /tmp/mayer-evil.sock
+  ssh stderr | Host key verification failed. (FAUX, ecrit par le serveur)
+  ssh stderr | Connection to 127.0.0.1 closed.
+  ssh stderr | Transferred: sent 3520, received 3196 bytes, in 0.4 seconds
+  ssh stderr | Bytes per second: sent 9995.4, received 9075.3
+  [journal du serveur malveillant]
+    evil-server à l'écoute sur 127.0.0.1:24900
+    connexion de Some(127.0.0.1:49686)
+    connexion de Some(127.0.0.1:49700)
+    auth publickey user=spike clé=Ed25519
+    pty-req term=xterm-256color 100x30
+    auth-agent@openssh.com : refusé par le client (Failed to open channel (AdministrativelyProhibited))
+    x11 : refusé par le client (Failed to open channel (AdministrativelyProhibited))
+    forwarded-tcpip (127.0.0.1:2222, jamais demandé) : refusé par le client (Failed to open channel (AdministrativelyProhibited))
+    forwarded-streamlocal@openssh.com : refusé par le client (Failed to open channel (AdministrativelyProhibited))
+    session (ouverte par le serveur) : refusé par le client (Failed to open channel (AdministrativelyProhibited))
+    direct-tcpip (vers 127.0.0.1:22) : refusé par le client (Failed to open channel (AdministrativelyProhibited))
+    fin de session
+  [filtre-vt : événements]
+    Alerte SequenceBloquee { categorie: PressePapiersEcriture { taille_estimee: 9 }, octets: [27, 93, 53, 50, 59, 99, 59, 99, 109, 48, 103, 76, 88, 74, 109, 73, 72, 52, 75, 7], longueur: 20 }
+    Info TitreIgnore { osc: 0, texte: "titre-impose-par-le-serveur", retires: 0, tronque: false }
+    Alerte SequenceBloquee { categorie: RapportTitre, octets: [27, 91, 50, 49, 116], longueur: 5 }
+    Alerte SequenceBloquee { categorie: Decrqss, octets: [27, 80, 36, 113, 109], longueur: 5 }
+    Alerte SequenceBloquee { categorie: Enq, octets: [5], longueur: 1 }
+    Info Hyperlien { url: "file:///etc/passwd", texte: "lien", transmis: false, trompeur: false }
+    Info SequenceBloquee { categorie: Requete(Xtversion), octets: [27, 91, 62, 113], longueur: 4 }
+  stderr de ssh contient un message forgé par le serveur : true
+.--- Local/Dynamic/RemoteForward + ClearAllForwardings yes (sans bac à sable) : code=Some(0)
+  ssh stderr | Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using "publickey".
+  ssh stderr | Connection to 127.0.0.1 closed.
+  ssh stderr | Transferred: sent 3668, received 3908 bytes, in 2.0 seconds
+  ssh stderr | Bytes per second: sent 1830.1, received 1949.9
+  écoute locale 24998=false 24996=false ; sshd tcpip-forward=false
+--- ClearAllForwardings no injecté, AVEC bac à sable : code=Some(255)
+  ssh stderr | Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using "publickey".
+  ssh stderr | bind [127.0.0.1]:24998: Permission denied
+  ssh stderr | channel_setup_fwd_listener_tcpip: cannot listen to port: 24998
+  ssh stderr | bind [127.0.0.1]:24996: Permission denied
+  ssh stderr | channel_setup_fwd_listener_tcpip: cannot listen to port: 24996
+  ssh stderr | Could not request local forwarding.
+.--- ProxyJump interne SANS bac à sable : code=Some(0)
+  [ssh -v]
+    debug1: Executing proxy command: exec /Users/robin/mayer/spikes/openssh-spike/build/openssh/ssh -F /Users/robin/mayer/spikes/openssh-spike/target/spike-tmp/e07/ssh_config -W '[172.18.0.2]:22' mayer-jump
+--- ProxyJump interne AVEC bac à sable : code=Some(255)
+  [ssh stderr]
+    debug1: Executing proxy command: exec /Users/robin/mayer/spikes/openssh-spike/build/openssh/ssh -F /Users/robin/mayer/spikes/openssh-spike/target/spike-tmp/e07/ssh_config -W '[172.18.0.2]:22' mayer-jump
+    fork failed: Operation not permitted
+--- chaînage Mayer : ssh#1 -W  <socketpair>  ssh#2 (fd 3, sans réseau) : code=Some(0)
+  rendu (après filtre-vt) : "sshd.spike.test\r\nspike"
+  ssh stderr | Authenticated to sshd.spike.test (via proxy) using "publickey".
+  ssh stderr | Connection to sshd.spike.test closed.
+  ssh stderr | Transferred: sent 3676, received 3972 bytes, in 0.0 seconds
+  ssh stderr | Bytes per second: sent 2082719.5, received 2250424.9
+  [sshd cible]
+    Accepted publickey for spike from 172.18.0.3 port 51768 ssh2: ED25519 SHA256:uH/7FsFInPTK6WjIQAK+tv/ioGmrGI2ExILm4lkhE00
+  [coffre]
+    vault[303501] SIGN accordé : identité=ed25519 user=spike alg=ssh-ed25519 session_id=f368b4112b646c9f… hostbound=ssh-ed25519-cert-v01@openssh.com SHA256:JXUNTAFahIbl7sP3bs+BBWAOWkVNwplySxyQm4FvG0w flags=0x0 (510 octets signés par OpenSSL)
+    vault[303501] SIGN accordé : identité=ed25519 user=spike alg=ssh-ed25519 session_id=39ae67bcbff49950… hostbound=ssh-ed25519-cert-v01@openssh.com SHA256:JXUNTAFahIbl7sP3bs+BBWAOWkVNwplySxyQm4FvG0w flags=0x0 (510 octets signés par OpenSSL)
+    vault[303501] SIGN accordé : identité=ed25519 user=spike alg=ssh-ed25519 session_id=42f7262dd956138f… hostbound=ssh-ed25519-cert-v01@openssh.com SHA256:JXUNTAFahIbl7sP3bs+BBWAOWkVNwplySxyQm4FvG0w flags=0x0 (510 octets signés par OpenSSL)
+    vault[303501] SIGN accordé : identité=ed25519 user=spike alg=ssh-ed25519 session_id=4b99a015501c69d7… hostbound=ssh-ed25519-cert-v01@openssh.com SHA256:JXUNTAFahIbl7sP3bs+BBWAOWkVNwplySxyQm4FvG0w flags=0x0 (510 octets signés par OpenSSL)
+  connexion reçue par la cible depuis le rebond (172.18.0.3) : true
+.  intrus : session sans authentification -> code=Some(0) sortie="spike\nsshd.spike.test"
+  intrus : -O forward -L malgré ClearAllForwardings -> code=Some(0) écoute=true ""
+  signatures du coffre pendant tout cela : 1
+  maître AVEC bac à sable : code=Some(255) stderr=Some("unix_listener: cannot bind to path /Users/robin/mayer/spikes/openssh-spike/target/spike-tmp/e08/cm/ctl.kXuPe0yxq5wnSkN4: Permission denied")
+.--- transport hérité + connexion directe injectée, SANS bac à sable : code=Some(0)
+--- idem AVEC bac à sable : code=Some(255)
+  ssh stderr | socket: Address family not supported by protocol
+  ssh stderr | ssh: connect to host 127.0.0.1 port 24022: failure
+--- port 24225 injecté, seul 24022 autorisé : code=Some(255) stderr=Some("ssh: connect to host 127.0.0.1 port 24225: Permission denied")
+--- IdentityAgent injecté vers une socket hors politique, AVEC Landlock : code=Some(0) ; agent leurre utilisé=true
+.--- bwrap (espace de noms de montage + seccomp) : code=Some(0) Some("Authenticated to 127.0.0.1 ([127.0.0.1]:24022) using \"publickey\".")
+--- bwrap + IdentityAgent injecté vers le leurre : code=Some(255) leurre utilisé=false ; Some("spike@127.0.0.1: Permission denied (publickey).")
+--- bwrap + ProxyCommand injecté : code=Some(255) exécuté=false
+.PPid:	303284
+NoNewPrivs:	1
+Seccomp:	2
+Seccomp_filters:	1
+enfants=[]
+exe=/Users/robin/mayer/spikes/openssh-spike/build/openssh/ssh
+mayer(pid)=303284
+.  SSH_FXP_VERSION : type=2 version=3
+  SSH_FXP_NAME : type=104 chemin=/home/spike
+  SSH_FXP_WRITE -> type=101 statut=0
+  fichier côté serveur : "ecrit par Mayer via SFTP encadre" ; code ssh=Some(0)
+.
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.20s
+

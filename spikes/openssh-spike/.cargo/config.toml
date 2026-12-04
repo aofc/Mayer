@@ -1,0 +1,6 @@
+# Le crate openssl-sys (coffre de test) utilise l'OpenSSL 3.5 LTS statique
+# construit par scripts/build-deps.sh, le même que celui lié dans ssh.
+[env]
+OPENSSL_DIR = { value = "build/prefix", relative = true }
+OPENSSL_STATIC = "1"
+OPENSSL_NO_VENDOR = "1"

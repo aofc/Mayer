@@ -1,0 +1,9 @@
+ssh_host_ed25519_key-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com host certificate
+        Public key: ED25519-CERT SHA256:Q7aIM1nflA3kRIwvNeEpZsQTBMkgM8d9w3JTdJbKZlQ
+        Signing CA: ED25519 SHA256:5vkhylb8VkgJ3OklvSBYcSoHW8GlHyPQq3WvSTYM+9U (using ssh-ed25519)
+        Key ID: "sshd-spike-host"
+        Serial: 0
+        Valid: from 2026-12-04T10:02:02 to 2026-12-04T11:07:02
+        Principals: 
+fixtures OK dans /Users/robin/mayer/spikes/openssh-spike/fixtures

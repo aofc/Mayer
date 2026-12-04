@@ -1,0 +1,71 @@
+# Généré par Mayer. Seule configuration lue par ssh (-F).
+# --- 1. Sécurité : en tête, hors bloc Host (première valeur gagnante) ---
+ProxyCommand none
+ProxyJump none
+ProxyUseFdpass no
+PermitLocalCommand no
+LocalCommand none
+KnownHostsCommand none
+SecurityKeyProvider internal
+EnableSSHKeysign no
+HostbasedAuthentication no
+XAuthLocation /nonexistent
+BatchMode yes
+EscapeChar none
+EnableEscapeCommandline no
+ForkAfterAuthentication no
+ClearAllForwardings yes
+ForwardAgent no
+ForwardX11 no
+ForwardX11Trusted no
+Tunnel no
+GatewayPorts no
+PermitRemoteOpen none
+ExitOnForwardFailure yes
+StreamLocalBindUnlink no
+ControlMaster no
+ControlPath none
+ControlPersist no
+SendEnv -*
+CanonicalizeHostname no
+VerifyHostKeyDNS no
+CheckHostIP no
+Compression no
+StrictHostKeyChecking yes
+UserKnownHostsFile "/Users/robin/mayer/spikes/openssh-spike/target/spike-tmp/p02/kh/known_hosts"
+GlobalKnownHostsFile none
+RevokedHostKeys none
+HashKnownHosts no
+UpdateHostKeys no
+NoHostAuthenticationForLocalhost no
+IdentityAgent "/Users/robin/mayer/spikes/openssh-spike/target/spike-tmp/p02/v.sock"
+IdentitiesOnly no
+IdentityFile none
+AddKeysToAgent no
+PreferredAuthentications publickey
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+NumberOfPasswordPrompts 0
+KexAlgorithms mlkem768x25519-sha256,mlkem768nistp256-sha256,curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256,ecdh-sha2-nistp384,ecdh-sha2-nistp521,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512,diffie-hellman-group-exchange-sha256
+HostKeyAlgorithms ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256
+PubkeyAcceptedAlgorithms ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,sk-ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-ed25519,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,rsa-sha2-512,rsa-sha2-256
+CASignatureAlgorithms ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256
+Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
+MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512,hmac-sha2-256
+RequiredRSASize 3072
+ServerAliveInterval 15
+ServerAliveCountMax 3
+TCPKeepAlive no
+ConnectTimeout 10
+ConnectionAttempts 1
+RequestTTY force
+SessionType default
+StdinNull no
+LogLevel VERBOSE
+# --- 2. Cible ---
+Host mayer
+  HostName 127.0.0.1
+  Port 24022
+  User spike
+  HostKeyAlias sshd.spike.test

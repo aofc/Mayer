@@ -1,0 +1,285 @@
+diff --git a/Makefile.in b/Makefile.in
+index ffc13e0..fd2db4b 100644
+--- a/Makefile.in
++++ b/Makefile.in
+@@ -99,7 +99,7 @@ LIBSSH_OBJS=${LIBOPENSSH_OBJS} \
+ 	monitor_fdpass.o rijndael.o ssh-ecdsa.o ssh-ecdsa-sk.o \
+ 	ssh-ed25519-sk.o ssh-rsa.o dh.o \
+ 	msg.o dns.o entropy.o gss-genr.o umac.o umac128.o \
+-	smult_curve25519_ref.o \
++	smult_curve25519_ref.o mayer-openssl-crypto.o \
+ 	poly1305.o chacha.o cipher-chachapoly.o cipher-chachapoly-libcrypto.o \
+ 	ssh-ed25519.o digest-openssl.o digest-libc.o \
+ 	libcrux-mlkem-mldsa.o ssh-mldsa-eddsa.o \
+diff --git a/libcrux-mlkem-mldsa.c b/libcrux-mlkem-mldsa.c
+index 1ce21b9..511ab0f 100644
+--- a/libcrux-mlkem-mldsa.c
++++ b/libcrux-mlkem-mldsa.c
+@@ -30,6 +30,7 @@
+ #include "libcrux_internal.h"
+ 
+ /* ML-KEM 768 */
++#ifndef MAYER_OPENSSL_CRYPTO /* Mayer : remplacé par mayer-openssl-crypto.c */
+ 
+ int
+ crypto_kem_mlkem768_keypair(uint8_t pk[crypto_kem_mlkem768_PUBLICKEYBYTES],
+@@ -120,6 +121,8 @@ crypto_kem_mlkem768_dec(uint8_t shared_secret[crypto_kem_mlkem768_BYTES],
+ 	return 0;
+ }
+ 
++#endif /* !MAYER_OPENSSL_CRYPTO */
++
+ /* ML-DSA 44 */
+ 
+ int
+diff --git a/mayer-openssl-crypto.c b/mayer-openssl-crypto.c
+new file mode 100644
+index 0000000..1fea030
+--- /dev/null
++++ b/mayer-openssl-crypto.c
+@@ -0,0 +1,196 @@
++/*
++ * Mayer (spike) : remplace les primitives INTERNES d'OpenSSH portable par
++ * OpenSSL 3.5 LTS, derrière les interfaces existantes de crypto_api.h,
++ * poly1305.h et arc4random(3). Compilé seulement avec -DMAYER_OPENSSL_CRYPTO.
++ *
++ *   crypto_scalarmult_curve25519  -> EVP_PKEY X25519 + EVP_PKEY_derive
++ *   crypto_kem_mlkem768_*         -> EVP_PKEY "ML-KEM-768" (encapsulate/decapsulate)
++ *   poly1305_auth                 -> EVP_MAC "POLY1305"
++ *   arc4random / arc4random_buf   -> RAND_bytes
++ *
++ * Restent internes (exclus par la configuration Mayer, ou inertes) :
++ * sntrup761, ML-DSA-44 (ssh-mldsa44-ed25519), UMAC, bcrypt_pbkdf/Blowfish.
++ *
++ * Même modèle que ed25519-openssl.c, qu'OpenSSH fournit déjà en amont.
++ * Licence : ISC (comme le reste du code OpenSSH concerné).
++ */
++#include "includes.h"
++
++#ifdef MAYER_OPENSSL_CRYPTO
++
++#include <sys/types.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include <openssl/evp.h>
++#include <openssl/rand.h>
++#include <openssl/core_names.h>
++#include <openssl/params.h>
++
++#include "crypto_api.h"
++#include "poly1305.h"
++#include "log.h"
++
++/* ---------------------------------------------------------------- X25519 */
++
++/*
++ * q = X25519(n, p). Même contrat que smult_curve25519_ref.c : la fonction
++ * rend 0 ; en cas d'échec (point de petit ordre => secret nul), q est mis à
++ * zéro et l'appelant (kexc25519_shared_key_ext) détecte le secret nul.
++ */
++int
++crypto_scalarmult_curve25519(unsigned char *q, const unsigned char *n,
++    const unsigned char *p)
++{
++	EVP_PKEY *priv = NULL, *peer = NULL;
++	EVP_PKEY_CTX *ctx = NULL;
++	size_t len = 32;
++	int ok = 0;
++
++	if ((priv = EVP_PKEY_new_raw_private_key(EVP_PKEY_X25519, NULL,
++	    n, 32)) == NULL ||
++	    (peer = EVP_PKEY_new_raw_public_key(EVP_PKEY_X25519, NULL,
++	    p, 32)) == NULL ||
++	    (ctx = EVP_PKEY_CTX_new(priv, NULL)) == NULL ||
++	    EVP_PKEY_derive_init(ctx) != 1 ||
++	    EVP_PKEY_derive_set_peer_ex(ctx, peer, 0) != 1 ||
++	    EVP_PKEY_derive(ctx, q, &len) != 1 || len != 32)
++		goto out;
++	ok = 1;
++ out:
++	if (!ok)
++		memset(q, 0, 32);
++	EVP_PKEY_CTX_free(ctx);
++	EVP_PKEY_free(peer);
++	EVP_PKEY_free(priv);
++	return 0;
++}
++
++/* ------------------------------------------------------------ ML-KEM-768 */
++
++int
++crypto_kem_mlkem768_keypair(uint8_t pk[crypto_kem_mlkem768_PUBLICKEYBYTES],
++    uint8_t sk[crypto_kem_mlkem768_SECRETKEYBYTES])
++{
++	EVP_PKEY_CTX *ctx = NULL;
++	EVP_PKEY *key = NULL;
++	size_t pklen = crypto_kem_mlkem768_PUBLICKEYBYTES;
++	size_t sklen = crypto_kem_mlkem768_SECRETKEYBYTES;
++	int r = -1;
++
++	if ((ctx = EVP_PKEY_CTX_new_from_name(NULL, "ML-KEM-768", NULL)) == NULL ||
++	    EVP_PKEY_keygen_init(ctx) != 1 ||
++	    EVP_PKEY_keygen(ctx, &key) != 1 ||
++	    EVP_PKEY_get_raw_public_key(key, pk, &pklen) != 1 ||
++	    pklen != crypto_kem_mlkem768_PUBLICKEYBYTES ||
++	    EVP_PKEY_get_raw_private_key(key, sk, &sklen) != 1 ||
++	    sklen != crypto_kem_mlkem768_SECRETKEYBYTES)
++		goto out;
++	r = 0;
++ out:
++	EVP_PKEY_free(key);
++	EVP_PKEY_CTX_free(ctx);
++	return r;
++}
++
++int
++crypto_kem_mlkem768_enc(uint8_t ct[crypto_kem_mlkem768_CIPHERTEXTBYTES],
++    uint8_t shared_secret[crypto_kem_mlkem768_BYTES],
++    const uint8_t pk[crypto_kem_mlkem768_PUBLICKEYBYTES])
++{
++	EVP_PKEY_CTX *ctx = NULL;
++	EVP_PKEY *key = NULL;
++	size_t ctlen = crypto_kem_mlkem768_CIPHERTEXTBYTES;
++	size_t sslen = crypto_kem_mlkem768_BYTES;
++	int r = -1;
++
++	/* L'import vérifie la clé publique (contrôle de module FIPS 203). */
++	if ((key = EVP_PKEY_new_raw_public_key_ex(NULL, "ML-KEM-768", NULL,
++	    pk, crypto_kem_mlkem768_PUBLICKEYBYTES)) == NULL ||
++	    (ctx = EVP_PKEY_CTX_new_from_pkey(NULL, key, NULL)) == NULL ||
++	    EVP_PKEY_encapsulate_init(ctx, NULL) != 1 ||
++	    EVP_PKEY_encapsulate(ctx, ct, &ctlen, shared_secret, &sslen) != 1 ||
++	    ctlen != crypto_kem_mlkem768_CIPHERTEXTBYTES ||
++	    sslen != crypto_kem_mlkem768_BYTES)
++		goto out;
++	r = 0;
++ out:
++	EVP_PKEY_CTX_free(ctx);
++	EVP_PKEY_free(key);
++	return r;
++}
++
++int
++crypto_kem_mlkem768_dec(uint8_t shared_secret[crypto_kem_mlkem768_BYTES],
++    const uint8_t ct[crypto_kem_mlkem768_CIPHERTEXTBYTES],
++    const uint8_t sk[crypto_kem_mlkem768_SECRETKEYBYTES])
++{
++	EVP_PKEY_CTX *ctx = NULL;
++	EVP_PKEY *key = NULL;
++	size_t sslen = crypto_kem_mlkem768_BYTES;
++	int r = -1;
++
++	if ((key = EVP_PKEY_new_raw_private_key_ex(NULL, "ML-KEM-768", NULL,
++	    sk, crypto_kem_mlkem768_SECRETKEYBYTES)) == NULL ||
++	    (ctx = EVP_PKEY_CTX_new_from_pkey(NULL, key, NULL)) == NULL ||
++	    EVP_PKEY_decapsulate_init(ctx, NULL) != 1 ||
++	    EVP_PKEY_decapsulate(ctx, shared_secret, &sslen, ct,
++	    crypto_kem_mlkem768_CIPHERTEXTBYTES) != 1 ||
++	    sslen != crypto_kem_mlkem768_BYTES)
++		goto out;
++	r = 0;
++ out:
++	EVP_PKEY_CTX_free(ctx);
++	EVP_PKEY_free(key);
++	return r;
++}
++
++/* -------------------------------------------------------------- Poly1305 */
++
++void
++poly1305_auth(u_char out[POLY1305_TAGLEN], const u_char *m, size_t inlen,
++    const u_char key[POLY1305_KEYLEN])
++{
++	static EVP_MAC *mac;
++	EVP_MAC_CTX *ctx = NULL;
++	size_t outlen = 0;
++
++	if (mac == NULL && (mac = EVP_MAC_fetch(NULL, "POLY1305", NULL)) == NULL)
++		fatal_f("EVP_MAC_fetch(POLY1305)");
++	if ((ctx = EVP_MAC_CTX_new(mac)) == NULL ||
++	    EVP_MAC_init(ctx, key, POLY1305_KEYLEN, NULL) != 1 ||
++	    EVP_MAC_update(ctx, m, inlen) != 1 ||
++	    EVP_MAC_final(ctx, out, &outlen, POLY1305_TAGLEN) != 1 ||
++	    outlen != POLY1305_TAGLEN)
++		fatal_f("POLY1305 via OpenSSL");
++	EVP_MAC_CTX_free(ctx);
++}
++
++/* ---------------------------------------------------------------- Aléa */
++
++void
++arc4random_buf(void *buf, size_t n)
++{
++	/* RAND_bytes accepte un int : découper les grandes demandes. */
++	u_char *p = buf;
++
++	while (n > 0) {
++		int chunk = n > (1 << 20) ? (1 << 20) : (int)n;
++		if (RAND_bytes(p, chunk) != 1)
++			fatal_f("RAND_bytes");
++		p += chunk;
++		n -= chunk;
++	}
++}
++
++uint32_t
++arc4random(void)
++{
++	uint32_t v;
++
++	arc4random_buf(&v, sizeof(v));
++	return v;
++}
++
++#endif /* MAYER_OPENSSL_CRYPTO */
+diff --git a/openbsd-compat/arc4random.c b/openbsd-compat/arc4random.c
+index 376a893..157eb71 100644
+--- a/openbsd-compat/arc4random.c
++++ b/openbsd-compat/arc4random.c
+@@ -39,7 +39,7 @@
+ #include <sys/types.h>
+ #include <sys/time.h>
+ 
+-#ifndef HAVE_ARC4RANDOM
++#if !defined(HAVE_ARC4RANDOM) && !defined(MAYER_OPENSSL_CRYPTO)
+ 
+ /*
+  * Always use the getentropy implementation from bsd-getentropy.c, which
+diff --git a/poly1305.c b/poly1305.c
+index c674716..c39056d 100644
+--- a/poly1305.c
++++ b/poly1305.c
+@@ -11,6 +11,8 @@
+ 
+ #include "poly1305.h"
+ 
++#ifndef MAYER_OPENSSL_CRYPTO /* Mayer : remplacé par mayer-openssl-crypto.c */
++
+ #define mul32x32_64(a,b) ((uint64_t)(a) * (b))
+ 
+ #define U8TO32_LE(p) \
+@@ -155,3 +157,4 @@ poly1305_donna_finish:
+ 	U32TO8_LE(&out[ 8], f2); f3 += (f2 >> 32);
+ 	U32TO8_LE(&out[12], f3);
+ }
++#endif /* !MAYER_OPENSSL_CRYPTO */
+diff --git a/smult_curve25519_ref.c b/smult_curve25519_ref.c
+index 2e69934..218b4e7 100644
+--- a/smult_curve25519_ref.c
++++ b/smult_curve25519_ref.c
+@@ -6,6 +6,8 @@ Public domain.
+ Derived from public domain code by D. J. Bernstein.
+ */
+ 
++#include "includes.h"
++#ifndef MAYER_OPENSSL_CRYPTO /* Mayer : remplacé par mayer-openssl-crypto.c */
+ int crypto_scalarmult_curve25519(unsigned char *, const unsigned char *, const unsigned char *);
+ 
+ static void add(unsigned int out[32],const unsigned int a[32],const unsigned int b[32])
+@@ -263,3 +265,4 @@ int crypto_scalarmult_curve25519(unsigned char *q,
+   for (i = 0;i < 32;++i) q[i] = work[64 + i];
+   return 0;
+ }
++#endif /* !MAYER_OPENSSL_CRYPTO */
