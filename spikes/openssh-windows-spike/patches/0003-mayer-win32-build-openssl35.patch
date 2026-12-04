@@ -1,0 +1,76 @@
+diff --git a/contrib/win32/openssh/config.h.vs b/contrib/win32/openssh/config.h.vs
+index e7db139..98c0c5c 100644
+--- a/contrib/win32/openssh/config.h.vs
++++ b/contrib/win32/openssh/config.h.vs
+@@ -135,7 +135,8 @@
+ #define DISABLE_WTMPX 1
+ 
+ /* Enable for PKCS#11 support */
+-#define ENABLE_PKCS11 1
++/* Mayer : PKCS#11 retiré (pas de chargement de bibliothèque tierce) */
++/* #undef ENABLE_PKCS11 */
+ 
+ /* Enable for U2F/FIDO support */
+ #define ENABLE_SK
+@@ -1735,7 +1736,8 @@
+ #define FILESYSTEM_NO_BACKSLASH
+ #define HAVE_LOCALTIME_R
+ #define HAVE_DECL_MEMMEM 0
+-#define WITH_ZLIB
++/* Mayer : pas de compression (comme --without-zlib) */
++/* #undef WITH_ZLIB */
+ #define _PATH_TTY "conin$"
+ #define HAVE_STRUCT_POLLFD_FD 1
+ #define HAVE_KILLPG 1
+@@ -1751,8 +1753,9 @@
+ #define HAVE_RSA_SET0_CRT_PARAMS 1
+ #define HAVE_RSA_GET0_FACTORS 1
+ #define HAVE_RSA_SET0_FACTORS 1
+-#define HAVE_EVP_CIPHER_CTX_GET_IV 1
+-#define HAVE_EVP_CIPHER_CTX_SET_IV 1
++/* Mayer : OpenSSL 3.5 n'a pas les accesseurs d'IV propres à LibreSSL */
++/* #undef HAVE_EVP_CIPHER_CTX_GET_IV */
++/* #undef HAVE_EVP_CIPHER_CTX_SET_IV */
+ #define HAVE_DSA_SIG_GET0 1
+ #define HAVE_DSA_SIG_SET0 1
+ #define HAVE_ECDSA_SIG_GET0 1
+@@ -1784,3 +1787,27 @@
+ #define HAVE_DECL_HTOBE32 0
+ #define HAVE_DECL_HTOLE64 0
+ #define HAVE_DECL_LE64TOH 0
++
++/*
++ * Mayer : construction contre OpenSSL 3.5 LTS (statique) au lieu de LibreSSL.
++ * Valeurs reprises du config.h produit par ./configure contre OpenSSL 3.5.10
++ * sous Linux (spikes/openssh-spike). Sans OPENSSL_HAS_ED25519 et
++ * HAVE_EVP_CHACHA20, Win32-OpenSSH utilise ses implémentations INTERNES
++ * d'Ed25519 et de ChaCha20.
++ */
++#define OPENSSL_HAS_ED25519 1
++#define HAVE_EVP_CHACHA20 1
++#define HAVE_EVP_CIPHER_CTX_GET_UPDATED_IV 1
++#define HAVE_EVP_CIPHER_CTX_IV 1
++#define HAVE_EVP_CIPHER_CTX_IV_NOCONST 1
++#define HAVE_EVP_DIGESTSIGN 1
++#define HAVE_EVP_DIGESTVERIFY 1
++#define HAVE_EC_POINT_GET_AFFINE_COORDINATES 1
++#define HAVE_EC_POINT_SET_AFFINE_COORDINATES 1
++#define HAVE_EVP_PKEY_GET_RAW_PRIVATE_KEY 1
++#define HAVE_EVP_PKEY_GET_RAW_PUBLIC_KEY 1
++#define HAVE_OPENSSL_VERSION 1
++#define HAVE_OPENSSL_VERSION_NUM 1
++/* Patches Mayer 0001 (crypto via OpenSSL) et 0002 (transport hérité) */
++#define MAYER_OPENSSL_CRYPTO 1
++#define MAYER_TRANSPORT_FD 1
+diff --git a/contrib/win32/openssh/libssh.vcxproj b/contrib/win32/openssh/libssh.vcxproj
+index 7222fe9..ef81d3a 100644
+--- a/contrib/win32/openssh/libssh.vcxproj
++++ b/contrib/win32/openssh/libssh.vcxproj
+@@ -458,6 +458,7 @@
+     <ClCompile Include="..\..\..\kex-names.c" />
+     <ClCompile Include="..\..\..\kexmlkem768x25519.c" />
+     <ClCompile Include="..\..\..\libcrux-mlkem-mldsa.c" />
++    <ClCompile Include="..\..\..\mayer-openssl-crypto.c" />
+     <ClCompile Include="..\..\..\ssh-mldsa-eddsa.c" />
+     <ClCompile Include="..\win32compat\spawn-ext.c" />
+   </ItemGroup>

@@ -1,0 +1,39 @@
+[package]
+name = "openssh-windows-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Spike Windows : le client Win32-OpenSSH (sur OpenSSL 3.5 LTS) comme moteur SSH encadré, sans ConPTY, coffre sur tube nommé"
+
+# Spike autonome : son propre workspace (hors du workspace racine).
+[workspace]
+
+[dependencies]
+anyhow = "1"
+# Coffre de test : OpenSSL 3.5 LTS compilé depuis les sources (comme crates/coffre).
+openssl = { version = "0.10", features = ["vendored"] }
+# Épinglage de la source : OpenSSL 3.5 LTS (comme crates/coffre).
+openssl-src = "=300.5.5"
+# Serveur SSH de TEST (in-process) : émet un flux VT connu octet pour octet,
+# journalise pty-req, window-change et les octets reçus. Backend ring : pas
+# de cmake ni de NASM sous Windows.
+russh = { version = "=0.65.4", default-features = false, features = ["ring"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "net", "io-util", "sync"] }
+# Filtre VT du produit, utilisé tel quel (dépendance par chemin, lecture seule).
+filtre-vt = { path = "../../crates/filtre-vt" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Security_Isolation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+    "Win32_System_JobObjects",
+    "Win32_System_WindowsProgramming",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_Networking_WinSock",
+] }

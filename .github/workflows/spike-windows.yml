@@ -1,0 +1,187 @@
+# Spike Windows (spikes/openssh-windows-spike) : Win32-OpenSSH sur OpenSSL 3.5,
+# flux terminal sans ConPTY, encadrement (Job object, AppContainer), coffre sur
+# tube nommé. Ne tourne que sur la branche du spike ou à la demande.
+# Actions épinglées par SHA (le tag n'est qu'un commentaire), permissions minimales.
+name: Spike Windows
+
+on:
+  push:
+    branches: [spike/windows]
+    paths:
+      - 'spikes/openssh-windows-spike/**'
+      - 'spikes/openssh-spike/patches/**'
+      - 'crates/filtre-vt/**'
+      - '.github/workflows/spike-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SPIKE: spikes/openssh-windows-spike
+
+jobs:
+  openssl:
+    name: OpenSSL 3.5 (MSVC, statique)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache du build OpenSSL
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.SPIKE }}/build/openssl
+          key: openssl-3.5.10-vcwin64a-noasm-static-v1
+      - name: Télécharger, vérifier, construire OpenSSL
+        shell: pwsh
+        run: ./${{ env.SPIKE }}/scripts/build-windows.ps1 -Step openssl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: openssl-prefix
+          path: |
+            ${{ env.SPIKE }}/build/openssl/include
+            ${{ env.SPIKE }}/build/openssl/lib/*.lib
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-openssl
+          path: ${{ env.SPIKE }}/evidence/ci
+          retention-days: 30
+
+  ssh:
+    name: ssh.exe (Win32-OpenSSH + patches Mayer)
+    needs: openssl
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: openssl-prefix
+          path: ${{ env.SPIKE }}/build/openssl
+      - name: Signature du commit Win32-OpenSSH (API GitHub)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = gh api repos/PowerShell/openssh-portable/commits/274893f8d1fe86c4d128b514c3af4bc10cdc0c99 --jq '.commit.verification | "\(.verified) \(.reason)"'
+          New-Item -ItemType Directory -Force "$env:SPIKE/evidence/ci" | Out-Null
+          "commit 274893f8 : signature vérifiée par GitHub = $v" | Tee-Object -Append "$env:SPIKE/evidence/ci/build-openssh.txt"
+          if (-not $v.StartsWith('true')) { throw 'signature du commit non vérifiée' }
+      - name: Construire ssh.exe
+        shell: pwsh
+        run: ./${{ env.SPIKE }}/scripts/build-windows.ps1 -Step openssh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ssh-mayer
+          path: ${{ env.SPIKE }}/build/ssh-mayer
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-ssh
+          path: |
+            ${{ env.SPIKE }}/evidence/ci
+            ${{ env.SPIKE }}/build/msbuild-ssh.log
+          retention-days: 30
+
+  tests:
+    name: tests (${{ matrix.variant }})
+    needs: [openssl, ssh]
+    if: ${{ !cancelled() && needs.openssl.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # mayer : notre build (OpenSSL 3.5 + patches) ; vanilla : release
+        # Microsoft (LibreSSL, sans patch), comme référence et contrôle.
+        variant: [mayer, vanilla]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ${{ env.SPIKE }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: openssl-prefix
+          path: ${{ runner.temp }}/openssl
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: matrix.variant == 'mayer'
+        with:
+          name: ssh-mayer
+          path: ${{ runner.temp }}/ssh-mayer
+      - name: ssh.exe à tester
+        shell: pwsh
+        run: |
+          # Le coffre de test (crate openssl) se lie au même OpenSSL 3.5.10 statique.
+          "OPENSSL_DIR=$env:RUNNER_TEMP\openssl" >> $env:GITHUB_ENV
+          "OPENSSL_STATIC=1" >> $env:GITHUB_ENV
+          "OPENSSL_NO_VENDOR=1" >> $env:GITHUB_ENV
+          "MAYER_SSH_VARIANT=${{ matrix.variant }}" >> $env:GITHUB_ENV
+          if ('${{ matrix.variant }}' -eq 'mayer') {
+            $exe = "$env:RUNNER_TEMP\ssh-mayer\ssh.exe"
+          } else {
+            # Release Microsoft (même version que notre base), signature Authenticode vérifiée.
+            $zip = "$env:RUNNER_TEMP\OpenSSH-Win64.zip"
+            Invoke-WebRequest -UseBasicParsing -OutFile $zip https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/OpenSSH-Win64.zip
+            Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\vanilla"
+            $exe = "$env:RUNNER_TEMP\vanilla\OpenSSH-Win64\ssh.exe"
+            $sig = Get-AuthenticodeSignature $exe
+            "Authenticode : $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft') { throw 'signature invalide' }
+            "SHA-256 zip : $((Get-FileHash -Algorithm SHA256 $zip).Hash)"
+          }
+          & $exe -V
+          "MAYER_SSH_EXE=$exe" >> $env:GITHUB_ENV
+      - name: Agent SSH de Windows (cible interdite) et clé dans le profil
+        shell: pwsh
+        run: |
+          # Service ssh-agent de Windows (\\.\pipe\openssh-ssh-agent) avec une clé
+          # acceptée par le serveur de test : sert à prouver que l'encadrement
+          # empêche ssh de le joindre. Clé générée ici, jamais commitée.
+          Set-Service ssh-agent -StartupType Manual
+          Start-Service ssh-agent
+          $kg = 'C:\Windows\System32\OpenSSH\ssh-keygen.exe'
+          $d = "$env:RUNNER_TEMP\sysagent"; New-Item -ItemType Directory -Force $d | Out-Null
+          Start-Process -Wait -NoNewWindow -FilePath $kg -ArgumentList '-q', '-t', 'ed25519', '-N', '""', '-f', "$d\k"
+          & 'C:\Windows\System32\OpenSSH\ssh-add.exe' "$d\k"
+          & 'C:\Windows\System32\OpenSSH\ssh-add.exe' -l
+          "MAYER_SYSTEM_AGENT_PUB=$d\k.pub" >> $env:GITHUB_ENV
+          # Clé privée dans %USERPROFILE%\.ssh (cible : fichier de l'utilisateur).
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\.ssh" | Out-Null
+          Start-Process -Wait -NoNewWindow -FilePath $kg -ArgumentList '-q', '-t', 'ed25519', '-N', '""', '-f', "$env:USERPROFILE\.ssh\id_mayer_test"
+          "MAYER_USER_KEY=$env:USERPROFILE\.ssh\id_mayer_test" >> $env:GITHUB_ENV
+      - name: Construire les tests
+        working-directory: ${{ env.SPIKE }}
+        run: cargo test --no-run --locked
+      - name: Tests
+        working-directory: ${{ env.SPIKE }}
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence/ci | Out-Null
+          $failed = @()
+          foreach ($t in 'w1_crypto', 'w2_flux', 'w3_encadrement', 'w4_coffre') {
+            cargo test --locked --test $t -- --test-threads=1 --nocapture 2>&1 | Tee-Object -FilePath "evidence/ci/test-$t-${{ matrix.variant }}.log"
+            if ($LASTEXITCODE -ne 0) { $failed += $t }
+          }
+          if ($failed) { throw "échecs : $($failed -join ', ')" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evidence-tests-${{ matrix.variant }}
+          path: ${{ env.SPIKE }}/evidence/ci
+          retention-days: 30

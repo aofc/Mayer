@@ -19,3 +19,8 @@ spikes/libssh-spike/build/
 spikes/openssh-spike/fixtures/
 spikes/openssh-spike/third_party/
 spikes/openssh-spike/build/
+# Spike OpenSSH Windows : clés de test (générées pendant le run CI), sources
+# tierces vérifiées (OpenSSL, Win32-OpenSSH) et artefacts de build
+spikes/openssh-windows-spike/fixtures/
+spikes/openssh-windows-spike/third_party/
+spikes/openssh-windows-spike/build/
