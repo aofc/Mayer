@@ -1,6 +1,6 @@
 //! Classification des séquences CSI (liste blanche) et re-sérialisation.
 
-use crate::evenement::{Categorie, Gravite};
+use crate::evenement::{Categorie, Gravite, Requete};
 use crate::politique::Politique;
 
 /// Modes ANSI (SM/RM, `CSI … h/l`) autorisés : IRM (4), LNM (20).
@@ -32,6 +32,9 @@ pub(crate) enum DecisionCsi {
         gardes: Vec<u16>,
         retires: Vec<u16>,
     },
+    /// Requête d'état : la décision (politique, suspension, débit) est
+    /// prise par le filtre.
+    Req(Requete),
     Bloquer(Categorie, Gravite),
 }
 
@@ -69,14 +72,15 @@ pub(crate) fn classer(
     if ignore {
         return Bloquer(Categorie::SequenceMalformee, Gravite::Info);
     }
-    let rapport = || {
-        if pol.rapports_etat {
+    let clavier = || {
+        if pol.modes_clavier {
             Transmettre
         } else {
-            Bloquer(Categorie::RapportEtat, Gravite::Info)
+            Bloquer(Categorie::ModeClavier, Gravite::Info)
         }
     };
     let p0 = params.first().and_then(|g| g.first()).copied().unwrap_or(0);
+    let p1 = params.get(1).and_then(|g| g.first()).copied().unwrap_or(0);
     match (prive, inter, action) {
         // Curseur, effacements, insertion/suppression, défilement, SGR,
         // tabulations, marges, sauvegarde/restauration du curseur.
@@ -97,27 +101,45 @@ pub(crate) fn classer(
         (None, [b' '], 'q') | (None, [b'!'], 'p') => Transmettre,
         // Opérations de fenêtre.
         (None, [], 't') => match p0 {
-            22 | 23 => Transmettre, // empiler/dépiler le titre
+            // Pile de titres : sans objet, le titre n'est jamais appliqué.
+            22 | 23 => Bloquer(Categorie::PileTitres, Gravite::Info),
             20 | 21 => Bloquer(Categorie::RapportTitre, Gravite::Alerte),
-            11 | 13 | 14 | 15 | 16 | 18 | 19 => rapport(),
+            11 => Req(Requete::EtatFenetre),
+            13 => Req(Requete::PositionFenetre),
+            14 if p1 == 2 => Req(Requete::TailleFenetrePixels),
+            14 => Req(Requete::TailleZonePixels),
+            16 => Req(Requete::TailleCellulePixels),
+            15 | 19 => Req(Requete::TailleEcran),
+            18 => Req(Requete::TailleTexte),
             _ => Bloquer(Categorie::ControleFenetre, Gravite::Info),
         },
         // DA1 / DA2 / DA3.
-        (None | Some(b'>') | Some(b'='), [], 'c') => rapport(),
+        (None, [], 'c') => Req(Requete::Da1),
+        (Some(b'>'), [], 'c') => Req(Requete::Da2),
+        (Some(b'='), [], 'c') => Req(Requete::Da3),
         // DSR état / position du curseur.
-        (None, [], 'n') if matches!(p0, 5 | 6) => rapport(),
-        // DSR privés (DECXCPR, imprimante, UDK, clavier, schéma de couleurs…).
-        (Some(b'?'), [], 'n') => rapport(),
+        (None, [], 'n') if p0 == 5 => Req(Requete::EtatTerminal),
+        (None, [], 'n') if p0 == 6 => Req(Requete::PositionCurseur),
+        // DECXCPR, puis les autres DSR privés (imprimante, UDK, clavier,
+        // schéma de couleurs…).
+        (Some(b'?'), [], 'n') if p0 == 6 => Req(Requete::PositionCurseurEtendue),
+        (Some(b'?'), [], 'n') => Req(Requete::DsrPrive),
         // DECRQM (ANSI et privé).
-        (None | Some(b'?'), [b'$'], 'p') => rapport(),
+        (None | Some(b'?'), [b'$'], 'p') => Req(Requete::Decrqm),
         // XTVERSION.
-        (Some(b'>'), [], 'q') => rapport(),
+        (Some(b'>'), [], 'q') => Req(Requete::Xtversion),
         // DECREQTPARM.
-        (None, [], 'x') => rapport(),
+        (None, [], 'x') => Req(Requete::Decreqtparm),
         // Requête clavier kitty, XTQMODKEYS, XTSMGRAPHICS.
-        (Some(b'?'), [], 'u' | 'm' | 'S') => rapport(),
+        (Some(b'?'), [], 'u') => Req(Requete::ClavierKitty),
+        (Some(b'?'), [], 'm') => Req(Requete::Xtqmodkeys),
+        (Some(b'?'), [], 'S') => Req(Requete::Xtsmgraphics),
+        // Protocole clavier kitty (empiler, dépiler, fixer) et XTMODKEYS :
+        // changent l'encodage du clavier, rien ne sort.
+        (Some(b'>' | b'<' | b'='), [], 'u') | (Some(b'>'), [], 'm') => clavier(),
         // DECRQPSR, DECRQTSR.
-        (None, [b'$'], 'w' | 'u') => rapport(),
+        (None, [b'$'], 'w') => Req(Requete::Decrqpsr),
+        (None, [b'$'], 'u') => Req(Requete::Decrqtsr),
         // DECRQCRA : lecture de l'écran par somme de contrôle. Jamais.
         (None, [b'*'], 'y') => Bloquer(Categorie::LectureEcran, Gravite::Alerte),
         // Media copy / contrôleur d'imprimante.

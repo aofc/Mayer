@@ -10,12 +10,18 @@
 //! position et les octets bruts de chaque séquence, et de détecter les
 //! séquences que vte avale sans rappel (APC/PM/SOS, CSI/DCS ignorées) afin
 //! qu'aucun blocage ne soit silencieux.
+//!
+//! Les requêtes d'état (séquences auxquelles le terminal répond dans
+//! l'entrée) passent par une porte unique ([`Interne::admettre_requete`]) :
+//! politique, puis suspension, puis limiteur de débit.
 
 use vte::{Params, Parser, Perform};
 
 use crate::binaire::DetecteurBinaire;
 use crate::csi::{self, DecisionCsi};
-use crate::evenement::{APERCU_MAX, Categorie, ContexteTexte, Evenement, Genre, Gravite};
+use crate::evenement::{
+    APERCU_MAX, Categorie, ContexteTexte, Evenement, Genre, Gravite, Marque, Requete,
+};
 use crate::nettoyage::{Nettoye, decoder_base64, joindre_nettoyer, nettoyer, nettoyer_detail};
 use crate::politique::{ModeHyperliens, Politique};
 
@@ -28,6 +34,18 @@ const MAX_TEXTE_LIEN: usize = 256;
 const MAX_URL: usize = 2048;
 const MAX_NOTIFICATION: usize = 1024;
 const MAX_NOM_FICHIER: usize = 255;
+const MAX_HOTE: usize = 255;
+const MAX_CHEMIN: usize = 4096;
+/// Taille, en octets reçus, d'une tranche du limiteur de débit des requêtes.
+///
+/// Les tranches sont alignées sur la position absolue dans le flux (et non
+/// sur les appels à [`Filtre::traiter`]) : la décision ne dépend pas du
+/// découpage en paquets, que le serveur contrôle ; un serveur ne peut donc
+/// pas contourner le plafond en envoyant de petits paquets. Avec le plafond
+/// par défaut (32), un démarrage de neovim ou de tmux (une dizaine de
+/// requêtes) passe largement, alors qu'un flot de requêtes est ramené à au
+/// plus 32 réponses par 64 Kio reçus.
+pub const TRANCHE_DEBIT: u64 = 64 * 1024;
 /// Borne du tampon de rejeu lors de la reprise automatique.
 const MAX_TAMPON_REPRISE: usize = 64 * 1024;
 
@@ -60,6 +78,28 @@ struct LienCourant {
     position: u64,
 }
 
+/// Compteur agrégé par appel (premier événement et nombre).
+#[derive(Debug, Default)]
+struct Agregat {
+    nombre: usize,
+    premiere: Option<u64>,
+}
+
+impl Agregat {
+    fn compter(&mut self, pos: u64) {
+        self.nombre += 1;
+        self.premiere.get_or_insert(pos);
+    }
+}
+
+/// État du limiteur de débit des requêtes.
+#[derive(Debug, Default)]
+struct Debit {
+    tranche: u64,
+    transmises: usize,
+    alerte_emise: bool,
+}
+
 #[derive(Debug, Default)]
 struct ControlesAgreges {
     c0: usize,
@@ -84,6 +124,16 @@ struct Interne {
     dcs: Option<EtatDcs>,
     lien: Option<LienCourant>,
     controles: ControlesAgreges,
+    requetes_suspendues: bool,
+    debit: Debit,
+    /// Requêtes bloquées par le débit pendant l'appel.
+    limitees: Agregat,
+    /// `true` si le plafond d'une tranche a été franchi pendant l'appel.
+    alerte_debit: bool,
+    /// Requêtes bloquées par la suspension pendant l'appel.
+    suspendues: Agregat,
+    /// Écritures de couleurs retirées pendant l'appel.
+    couleurs: Agregat,
 }
 
 #[derive(Debug)]
@@ -113,6 +163,7 @@ impl core::fmt::Debug for Filtre {
             .field("politique", &self.interne.politique)
             .field("position", &self.interne.pos)
             .field("suspendu", &self.suspension.is_some())
+            .field("requetes_suspendues", &self.interne.requetes_suspendues)
             .finish_non_exhaustive()
     }
 }
@@ -136,6 +187,12 @@ impl Filtre {
                 dcs: None,
                 lien: None,
                 controles: ControlesAgreges::default(),
+                requetes_suspendues: false,
+                debit: Debit::default(),
+                limitees: Agregat::default(),
+                alerte_debit: false,
+                suspendues: Agregat::default(),
+                couleurs: Agregat::default(),
             },
             detecteur: DetecteurBinaire::default(),
             suspension: None,
@@ -155,6 +212,22 @@ impl Filtre {
     /// Nombre total d'octets reçus depuis la création.
     pub fn position(&self) -> u64 {
         self.interne.pos
+    }
+
+    /// Suspend (`true`) ou rétablit (`false`) la transmission des requêtes
+    /// d'état au terminal. Tant que la suspension est active, AUCUNE requête
+    /// n'atteint le terminal, quelle que soit la politique : à activer
+    /// pendant l'insertion d'un mot de passe (sudo), pour qu'aucune réponse
+    /// du terminal ne se mêle à la saisie. Les requêtes bloquées sont
+    /// signalées par [`Genre::RequetesSuspendues`] (agrégé par appel).
+    pub fn suspendre_requetes(&mut self, actif: bool) {
+        self.interne.requetes_suspendues = actif;
+    }
+
+    /// `true` si les requêtes sont suspendues
+    /// ([`Filtre::suspendre_requetes`]).
+    pub fn requetes_suspendues(&self) -> bool {
+        self.interne.requetes_suspendues
     }
 
     /// `true` si l'affichage est suspendu (flux binaire détecté).
@@ -271,6 +344,42 @@ impl Filtre {
                 },
             });
         }
+        let couleurs = core::mem::take(&mut i.couleurs);
+        if let Some(p) = couleurs.premiere {
+            i.signaler(Evenement {
+                position: p,
+                gravite: Gravite::Info,
+                genre: Genre::CouleursIgnorees {
+                    nombre: couleurs.nombre,
+                },
+            });
+        }
+        let suspendues = core::mem::take(&mut i.suspendues);
+        if let Some(p) = suspendues.premiere {
+            i.signaler(Evenement {
+                position: p,
+                gravite: Gravite::Info,
+                genre: Genre::RequetesSuspendues {
+                    nombre: suspendues.nombre,
+                },
+            });
+        }
+        let limitees = core::mem::take(&mut i.limitees);
+        let alerte = core::mem::take(&mut i.alerte_debit);
+        if let Some(p) = limitees.premiere {
+            i.signaler(Evenement {
+                position: p,
+                gravite: if alerte {
+                    Gravite::Alerte
+                } else {
+                    Gravite::Info
+                },
+                genre: Genre::RequetesLimitees {
+                    nombre: limitees.nombre,
+                    plafond: i.politique.plafond_requetes,
+                },
+            });
+        }
         if let Some(s) = &self.suspension
             && masques_appel > 0
         {
@@ -325,6 +434,31 @@ fn lien_trompeur(texte: &str, url: &str) -> bool {
     }
 }
 
+/// Décode les `%XX` d'une URI. `None` si un `%` est mal formé ou si le
+/// résultat n'est pas de l'UTF-8 valide.
+fn decoder_pourcent(e: &[u8]) -> Option<String> {
+    let mut sortie = Vec::with_capacity(e.len());
+    let mut i = 0;
+    while i < e.len() {
+        if e[i] == b'%' {
+            let h = core::str::from_utf8(e.get(i + 1..i + 3)?).ok()?;
+            sortie.push(u8::from_str_radix(h, 16).ok()?);
+            i += 3;
+        } else {
+            sortie.push(e[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(sortie).ok()
+}
+
+/// Le texte s'il est déjà propre et dans la borne, `None` s'il faudrait le
+/// modifier.
+fn exact(texte: &str, max: usize) -> Option<String> {
+    let n = nettoyer_detail(texte.as_bytes(), max);
+    (n.retires == 0 && !n.tronque).then_some(n.texte)
+}
+
 impl Interne {
     fn signaler(&mut self, e: Evenement) {
         if self.evenements.len() < MAX_EVENEMENTS {
@@ -345,6 +479,38 @@ impl Interne {
             },
         };
         self.signaler(e);
+    }
+
+    /// Porte unique des requêtes d'état : `true` si la requête courante
+    /// (débutant en `seq_debut`) doit atteindre le terminal. Sinon le
+    /// blocage est signalé (individuellement si la politique la refuse,
+    /// agrégé si suspension ou débit).
+    fn admettre_requete(&mut self, r: Requete) -> bool {
+        if !self.politique.autorise(r) {
+            self.bloquer(Categorie::Requete(r), Gravite::Info);
+            return false;
+        }
+        if self.requetes_suspendues {
+            self.suspendues.compter(self.seq_debut);
+            return false;
+        }
+        let tranche = self.seq_debut / TRANCHE_DEBIT;
+        if tranche != self.debit.tranche {
+            self.debit = Debit {
+                tranche,
+                ..Debit::default()
+            };
+        }
+        if self.debit.transmises >= self.politique.plafond_requetes {
+            if !self.debit.alerte_emise {
+                self.debit.alerte_emise = true;
+                self.alerte_debit = true;
+            }
+            self.limitees.compter(self.seq_debut);
+            return false;
+        }
+        self.debit.transmises += 1;
+        true
     }
 
     fn retirer_controle(&mut self, b: u8) {
@@ -556,18 +722,107 @@ impl Interne {
         }
     }
 
-    fn osc_couleurs(&mut self, params: &[&[u8]], bell: bool) {
-        let valide = params[1..]
-            .iter()
-            .all(|p| !p.is_empty() && p.iter().all(|b| b.is_ascii_graphic()));
-        if !valide || self.osc_tronque() {
-            return self.bloquer(Categorie::OscNonAutorisee, Gravite::Info);
+    /// OSC 4, 10…19, 104, 105, 110…119 : jamais transmis. L'application
+    /// applique son propre profil de couleurs ; le serveur ne la configure
+    /// pas (et ne peut pas rendre du texte invisible). Les requêtes (`?`)
+    /// sont signalées individuellement, les écritures agrégées.
+    fn osc_couleurs(&mut self, num: u32, params: &[&[u8]]) {
+        if params[1..].iter().any(|p| *p == b"?") {
+            let r = if num == 4 {
+                Requete::Palette
+            } else {
+                Requete::Couleur
+            };
+            self.admettre_requete(r);
+        } else {
+            self.couleurs.compter(self.seq_debut);
         }
-        let requete = params[1..].iter().any(|p| *p == b"?");
-        if requete && !self.politique.requetes_couleurs {
-            return self.bloquer(Categorie::RequeteCouleur, Gravite::Info);
+    }
+
+    /// OSC 0/1/2 : jamais appliqué, remonté en événement Info.
+    fn osc_titre(&mut self, num: u32, params: &[&[u8]], bell: bool) {
+        let titre = joindre_nettoyer(&params[1..], self.politique.longueur_max_titre);
+        let ecartes = self.octets_ecartes_osc(params, bell);
+        self.signaler(Evenement {
+            position: self.seq_debut,
+            gravite: Gravite::Info,
+            genre: Genre::TitreIgnore {
+                osc: num as u8,
+                texte: titre.texte,
+                retires: titre.retires + ecartes,
+                tronque: titre.tronque || self.osc_tronque(),
+            },
+        });
+    }
+
+    /// OSC 7 : `file://hote/chemin` décodé en [`Genre::DossierCourant`].
+    /// Toute URI non décodable, ou qu'il faudrait modifier (contrôles,
+    /// UTF-8 invalide, troncature), est bloquée : un chemin altéré
+    /// désignerait un autre dossier.
+    fn osc_dossier(&mut self, params: &[&[u8]], bell: bool) {
+        match self.decoder_dossier(params, bell) {
+            Some((hote, chemin)) => self.signaler(Evenement {
+                position: self.seq_debut,
+                gravite: Gravite::Info,
+                genre: Genre::DossierCourant { hote, chemin },
+            }),
+            None => self.bloquer(Categorie::IntegrationShell, Gravite::Info),
         }
-        self.ecrire_osc(params, bell);
+    }
+
+    fn decoder_dossier(&self, params: &[&[u8]], bell: bool) -> Option<(Option<String>, String)> {
+        if self.osc_tronque() || self.octets_ecartes_osc(params, bell) > 0 {
+            return None;
+        }
+        let mut uri = Vec::new();
+        for (i, p) in params[1..].iter().enumerate() {
+            if i > 0 {
+                uri.push(b';');
+            }
+            uri.extend_from_slice(p);
+        }
+        const SCHEMA: &[u8] = b"file://";
+        if uri.len() < SCHEMA.len() || !uri[..SCHEMA.len()].eq_ignore_ascii_case(SCHEMA) {
+            return None;
+        }
+        let reste = &uri[SCHEMA.len()..];
+        let barre = reste.iter().position(|&b| b == b'/')?;
+        let hote = exact(&decoder_pourcent(&reste[..barre])?, MAX_HOTE)?;
+        let chemin = exact(&decoder_pourcent(&reste[barre..])?, MAX_CHEMIN)?;
+        // Nom d'hôte DNS, IPv4 ou IPv6 entre crochets.
+        if !hote
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"-._:[]".contains(&b))
+        {
+            return None;
+        }
+        Some(((!hote.is_empty()).then_some(hote), chemin))
+    }
+
+    /// OSC 133 : marques d'invite/commande en [`Genre::MarqueShell`].
+    fn osc_marque(&mut self, params: &[&[u8]]) {
+        let marque = match params.get(1).copied() {
+            Some(b"A") => Marque::DebutInvite,
+            Some(b"B") => Marque::DebutCommande,
+            Some(b"C") => Marque::DebutSortie,
+            Some(b"D") => Marque::FinCommande,
+            _ => return self.bloquer(Categorie::IntegrationShell, Gravite::Info),
+        };
+        let code_sortie = match marque {
+            Marque::FinCommande => params
+                .get(2)
+                .and_then(|p| core::str::from_utf8(p).ok())
+                .and_then(|s| s.parse::<i32>().ok()),
+            _ => None,
+        };
+        self.signaler(Evenement {
+            position: self.seq_debut,
+            gravite: Gravite::Info,
+            genre: Genre::MarqueShell {
+                marque,
+                code_sortie,
+            },
+        });
     }
 
     fn osc_notification(&mut self, titre: Nettoye, corps: Nettoye, ecartes: usize) {
@@ -686,6 +941,11 @@ impl Perform for Interne {
                     );
                 }
             }
+            DecisionCsi::Req(r) => {
+                if self.admettre_requete(r) {
+                    csi::ecrire_csi(&mut self.sortie, prive, &params, inter, action);
+                }
+            }
             DecisionCsi::Bloquer(c, g) => self.bloquer(c, g),
         }
     }
@@ -704,10 +964,8 @@ impl Perform for Interne {
             | ([], b'n' | b'o') => true,
             // DECID : équivalent de DA1.
             ([], b'Z') => {
-                if !self.politique.rapports_etat {
-                    return self.bloquer(Categorie::RapportEtat, Gravite::Info);
-                }
-                true
+                self.admettre_requete(Requete::Decid);
+                return;
             }
             // Désignation de jeux de caractères G0–G3.
             ([b'(' | b')' | b'*' | b'+' | b'-' | b'.' | b'/'], _) => true,
@@ -734,17 +992,8 @@ impl Perform for Interne {
             return self.bloquer(Categorie::OscNonAutorisee, Gravite::Info);
         };
         match num {
-            0..=2 => {
-                if !self.politique.titres {
-                    return self.bloquer(Categorie::OscNonAutorisee, Gravite::Info);
-                }
-                let titre = joindre_nettoyer(&params[1..], self.politique.longueur_max_titre);
-                let ecartes = self.octets_ecartes_osc(params, bell);
-                self.signaler_nettoyage(ContexteTexte::Titre, &titre, ecartes);
-                let n = [b'0' + num as u8];
-                self.ecrire_osc(&[&n, titre.texte.as_bytes()], bell);
-            }
-            4 | 10..=19 | 104 | 105 | 110..=119 => self.osc_couleurs(params, bell),
+            0..=2 => self.osc_titre(num, params, bell),
+            4 | 10..=19 | 104 | 105 | 110..=119 => self.osc_couleurs(num, params),
             8 => self.osc_hyperlien(params, bell),
             52 => self.osc_presse_papiers(params, bell),
             9 => {
@@ -781,7 +1030,9 @@ impl Perform for Interne {
             ),
             5522 => self.bloquer(Categorie::PressePapiersLecture, Gravite::Alerte),
             50 => self.bloquer(Categorie::Police, Gravite::Alerte),
-            7 | 133 | 633 | 697 | 3008 => self.bloquer(Categorie::IntegrationShell, Gravite::Info),
+            7 => self.osc_dossier(params, bell),
+            133 => self.osc_marque(params),
+            633 | 697 | 3008 => self.bloquer(Categorie::IntegrationShell, Gravite::Info),
             _ => self.bloquer(Categorie::OscNonAutorisee, Gravite::Info),
         }
     }

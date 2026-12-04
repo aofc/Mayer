@@ -5,7 +5,7 @@
 mod commun;
 
 use commun::*;
-use filtre_vt::{Categorie, Filtre, Genre, Gravite, Politique};
+use filtre_vt::{Categorie, Filtre, Genre, Gravite, ModeHyperliens, Politique, Requete};
 
 struct Attaque {
     nom: &'static str,
@@ -56,8 +56,57 @@ const CORPUS: &[Attaque] = &[
     Attaque {
         nom: "Trojan Source : bidi dans le titre",
         octets: "\x1b]0;facture\u{202E}fdp.exe\u{2066}\x07".as_bytes(),
-        interdits: &["\u{202E}".as_bytes(), "\u{2066}".as_bytes()],
-        attendu: |_| true, // titre transmis nettoyé : pas de blocage
+        interdits: &["\u{202E}".as_bytes(), "\u{2066}".as_bytes(), b"\x1b]0"],
+        attendu: |_| true, // titre remonté en événement, jamais transmis
+    },
+    Attaque {
+        nom: "usurpation du nom de la fenêtre",
+        octets: b"\x1b]2;root@banque-prod\x07\x1b]0;sudo: mot de passe\x1b\\",
+        interdits: &[b"\x1b]2", b"\x1b]0", b"banque"],
+        attendu: |_| true,
+    },
+    Attaque {
+        nom: "pile de titres",
+        octets: b"\x1b[22;0t\x1b]2;faux\x07\x1b[23;0t",
+        interdits: &[b"[22", b"[23", b"faux"],
+        attendu: |c| *c == Categorie::PileTitres,
+    },
+    Attaque {
+        nom: "XTVERSION : version exacte pour cibler une faille",
+        octets: b"\x1b[>q\x1b[>0q",
+        interdits: &[b">q", b">0q"],
+        attendu: |c| *c == Categorie::Requete(Requete::Xtversion),
+    },
+    Attaque {
+        nom: "DA3 : identifiant d'unité (traçage)",
+        octets: b"\x1b[=c\x1b[=0c",
+        interdits: &[b"=c", b"=0c"],
+        attendu: |c| *c == Categorie::Requete(Requete::Da3),
+    },
+    Attaque {
+        nom: "état, position et taille de la fenêtre / de l'écran",
+        octets: b"\x1b[11t\x1b[13t\x1b[13;2t\x1b[14;2t\x1b[15t\x1b[19t",
+        interdits: &[b"t"],
+        attendu: |c| matches!(c, Categorie::Requete(_)),
+    },
+    Attaque {
+        nom: "DECRQPSR / DECRQTSR / DECREQTPARM / DECID",
+        octets: b"\x1b[1$w\x1b[2$w\x1b[1$u\x1b[x\x1bZ",
+        interdits: &[b"$w", b"$u", b"[x", b"\x1bZ"],
+        attendu: |c| matches!(c, Categorie::Requete(_)),
+    },
+    Attaque {
+        nom: "XTQMODKEYS / XTSMGRAPHICS / DSR privés",
+        octets: b"\x1b[?4m\x1b[?1;1;0S\x1b[?15n\x1b[?996n",
+        interdits: &[b"?4m", b"S", b"?15n", b"?996n"],
+        attendu: |c| matches!(c, Categorie::Requete(_)),
+    },
+    Attaque {
+        nom: "palette : lecture et texte rendu invisible",
+        octets:
+            b"\x1b]4;0;?\x07\x1b]10;rgb:00/00/00\x07\x1b]11;rgb:00/00/00\x07\x1b]4;7;#000000\x1b\\",
+        interdits: &[b"\x1b]4", b"\x1b]10", b"\x1b]11"],
+        attendu: |c| *c == Categorie::Requete(Requete::Palette),
     },
     Attaque {
         nom: "C1 8 bits : CSI 21 t via 0x9B brut",
@@ -177,15 +226,39 @@ const CORPUS: &[Attaque] = &[
         nom: "DA1 : empreinte du terminal",
         octets: b"\x1b[c\x1b[>0c",
         interdits: &[b"c"],
-        attendu: |c| *c == Categorie::RapportEtat,
+        attendu: |c| matches!(c, Categorie::Requete(Requete::Da1 | Requete::Da2)),
     },
     Attaque {
         nom: "requête de couleur d'arrière-plan",
         octets: b"\x1b]11;?\x1b\\",
         interdits: &[b"]11"],
-        attendu: |c| *c == Categorie::RequeteCouleur,
+        attendu: |c| *c == Categorie::Requete(Requete::Couleur),
+    },
+    Attaque {
+        nom: "OSC 7 d'un autre hôte",
+        octets: b"\x1b]7;file://attaquant.example/etc\x07",
+        interdits: &[b"]7", b"attaquant"],
+        attendu: |_| true, // remonté en DossierCourant, voir test dédié
+    },
+    Attaque {
+        nom: "OSC 133 : fausse fin de commande",
+        octets: b"\x1b]133;D;0\x07\x1b]133;A\x07",
+        interdits: &[b"]133"],
+        attendu: |_| true,
     },
 ];
+
+/// Attaques qui ne sont pas des requêtes du profil standard : rien ne doit
+/// passer même avec toutes les options assouplies.
+fn tout_assoupli() -> Politique {
+    Politique {
+        presse_papiers_ecriture: false, // OSC 52 en écriture est un choix explicite
+        notifications: true,
+        sixel: true,
+        hyperliens: ModeHyperliens::Transmettre,
+        ..Politique::standard()
+    }
+}
 
 #[test]
 fn corpus_complet_un_bloc_et_octet_par_octet() {
@@ -225,24 +298,149 @@ fn corpus_complet_un_bloc_et_octet_par_octet() {
 }
 
 #[test]
-fn corpus_ne_produit_jamais_de_reponse_en_profil_compatible() {
-    // Même assoupli, aucune attaque « jamais assouplissable » ne passe.
+fn corpus_ne_passe_jamais_en_profil_standard() {
+    // Même assoupli, aucune attaque hors requêtes du profil standard ne
+    // passe (DA1 est la seule requête du corpus admise en standard ; les
+    // hyperliens transmis sont couverts par leur propre test).
     for a in CORPUS
         .iter()
-        .filter(|a| !a.nom.starts_with("DA1") && !a.nom.starts_with("requête de couleur"))
+        .filter(|a| !a.nom.starts_with("DA1") && !a.nom.starts_with("hyperlien"))
     {
-        let s = avec(Politique::compatible(), a.octets);
-        verifier_invariants(&s.octets);
-        for i in a.interdits {
-            assert!(!contient(&s.octets, i), "[{}] compatible", a.nom);
+        for (mode, s) in [
+            ("un bloc", avec(tout_assoupli(), a.octets)),
+            (
+                "octet par octet",
+                octet_par_octet(tout_assoupli(), a.octets),
+            ),
+        ] {
+            verifier_invariants(&s.octets);
+            for i in a.interdits {
+                assert!(!contient(&s.octets, i), "[{}] standard ({mode})", a.nom);
+            }
+            assert!(!s.evenements.is_empty(), "[{}] standard ({mode})", a.nom);
         }
     }
 }
 
 #[test]
-fn trojan_titre_nettoye_exact() {
+fn da1_seule_reponse_admise_en_standard() {
+    let s = avec(Politique::standard(), b"\x1b[c\x1b[>0c");
+    assert_eq!(s.octets, b"\x1b[c\x1b[>c");
+}
+
+#[test]
+fn trojan_titre_remonte_nettoye_jamais_transmis() {
     let s = strict("\x1b]0;facture\u{202E}fdp.exe\x07".as_bytes());
-    assert_eq!(s.octets, b"\x1b]0;facturefdp.exe\x07");
+    assert!(s.octets.is_empty());
+    assert_eq!(s.evenements.len(), 1);
+    assert_eq!(s.evenements[0].gravite, Gravite::Info);
+    assert!(matches!(
+        &s.evenements[0].genre,
+        Genre::TitreIgnore { texte, retires: 1, .. } if texte == "facturefdp.exe"
+    ));
+}
+
+#[test]
+fn osc7_autre_hote_remonte_avec_son_hote() {
+    // L'application compare l'hôte à celui de la connexion et rejette.
+    let s = avec(
+        Politique::standard(),
+        b"\x1b]7;file://attaquant.example/home/victime\x07",
+    );
+    assert!(s.octets.is_empty());
+    assert_eq!(
+        s.evenements[0].genre,
+        Genre::DossierCourant {
+            hote: Some("attaquant.example".into()),
+            chemin: "/home/victime".into()
+        }
+    );
+    // Chemin piégé (contrôle, bidi) : bloqué plutôt qu'altéré.
+    for e in [
+        &b"\x1b]7;file://h/tmp/%1B[21t\x07"[..],
+        b"\x1b]7;file://h/tmp/%E2%80%AEgpj.sh\x07",
+        b"\x1b]7;file://h/tmp/a%00b\x07",
+    ] {
+        let s = strict(e);
+        assert!(s.octets.is_empty());
+        assert_eq!(categories(&s), vec![Categorie::IntegrationShell]);
+    }
+}
+
+#[test]
+fn osc133_jamais_transmis_remonte_structure() {
+    let s = avec(Politique::standard(), b"\x1b]133;D;130\x07");
+    assert!(s.octets.is_empty());
+    assert_eq!(
+        s.evenements[0].genre,
+        Genre::MarqueShell {
+            marque: filtre_vt::Marque::FinCommande,
+            code_sortie: Some(130)
+        }
+    );
+}
+
+#[test]
+fn inondation_de_requetes_plafonnee() {
+    // Un serveur tente de faire « taper » des milliers de réponses.
+    let e = b"\x1b[6n".repeat(10_000);
+    for (mode, s) in [
+        ("un bloc", avec(Politique::standard(), &e)),
+        (
+            "octet par octet",
+            octet_par_octet(Politique::standard(), &e),
+        ),
+    ] {
+        let transmises = s.octets.windows(4).filter(|w| *w == b"\x1b[6n").count();
+        assert_eq!(transmises, 32, "{mode}");
+        assert_eq!(alertes(&s), 1, "{mode}");
+        let bloquees: usize = s
+            .evenements
+            .iter()
+            .filter_map(|e| match e.genre {
+                Genre::RequetesLimitees { nombre, .. } => Some(nombre),
+                _ => None,
+            })
+            .sum();
+        assert_eq!(bloquees, 10_000 - 32, "{mode}");
+    }
+}
+
+#[test]
+fn inondation_sur_plusieurs_tranches() {
+    // Requêtes noyées dans du remplissage : au plus 32 par tranche.
+    let mut morceau = vec![b' '; 4096 - 400];
+    morceau.extend(b"\x1b[c".repeat(400 / 3));
+    let e = morceau.repeat(64); // 256 Kio = 4 tranches
+    let s = avec(Politique::standard(), &e);
+    let transmises = s.octets.windows(3).filter(|w| *w == b"\x1b[c").count();
+    assert_eq!(transmises, 4 * 32);
+    // Un seul appel : un seul événement agrégé, en Alerte.
+    assert_eq!(alertes(&s), 1);
+    // Un appel par tranche : une alerte par tranche franchie.
+    let mut f = Filtre::new(Politique::standard());
+    let mut n = 0;
+    for t in e.chunks(filtre_vt::TRANCHE_DEBIT as usize) {
+        n += alertes(&f.traiter(t));
+    }
+    assert_eq!(n, 4);
+}
+
+#[test]
+fn requetes_suspendues_pendant_mot_de_passe() {
+    let mut f = Filtre::new(Politique::standard());
+    f.suspendre_requetes(true);
+    // Pendant la saisie sudo, le serveur tente d'injecter des réponses.
+    let s = f.traiter(b"[sudo] password: \x1b[6n\x1b[c\x1b[?u\x1b[18t\x1b[?2026$p");
+    assert_eq!(s.octets, b"[sudo] password: ");
+    assert!(
+        s.evenements
+            .iter()
+            .any(|e| e.genre == Genre::RequetesSuspendues { nombre: 5 })
+    );
+    assert_eq!(alertes(&s), 0);
+    f.suspendre_requetes(false);
+    assert_eq!(f.traiter(b"\x1b[6n").octets, b"\x1b[6n");
 }
 
 #[test]

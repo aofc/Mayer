@@ -11,8 +11,9 @@ pub const APERCU_MAX: usize = 64;
 /// un bandeau d'alerte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gravite {
-    /// Séquence inoffensive mais non prise en charge (intégration shell,
-    /// mode inconnu…), ou information (notification, hyperlien).
+    /// Séquence inoffensive mais non prise en charge (mode inconnu,
+    /// requête refusée…), ou information (titre, notification, hyperlien,
+    /// intégration shell).
     Info,
     /// Tentative potentiellement hostile : réinjection dans l'entrée,
     /// presse-papiers, transfert de fichier, lecture d'écran…
@@ -26,10 +27,17 @@ pub enum Categorie {
     /// Rapport de titre/étiquette (`CSI 20 t`, `CSI 21 t`) : la réponse
     /// réinjecte le titre (contrôlé par le serveur) dans l'entrée.
     RapportTitre,
-    /// Rapport d'état numérique (DA, DSR, CPR, DECRQM, XTVERSION…).
-    RapportEtat,
-    /// Requête de couleur (`OSC 4/10…19 ; ?`).
-    RequeteCouleur,
+    /// Requête dont la réponse du terminal serait écrite dans l'entrée
+    /// (vers le serveur), refusée par la politique ou bloquée dans tous les
+    /// profils. Voir [`Requete`] pour ce que chacune révèle.
+    Requete(Requete),
+    /// Pile de titres (`CSI 22 t`, `CSI 23 t`) : sans objet, le terminal
+    /// distant ne fixe jamais le titre.
+    PileTitres,
+    /// Changement d'encodage du clavier (protocole clavier kitty
+    /// `CSI > u`, `CSI < u`, `CSI = u` ; XTMODKEYS `CSI > m`) refusé par la
+    /// politique ([`crate::Politique::modes_clavier`]).
+    ModeClavier,
     /// DECRQSS (`DCS $ q … ST`) : la réponse réinjecte l'état demandé.
     Decrqss,
     /// XTGETTCAP (`DCS + q … ST`).
@@ -75,7 +83,10 @@ pub enum Categorie {
     ImpressionMedia,
     /// Notification (OSC 9, 777, 99) bloquée par la politique.
     Notification,
-    /// Marques d'intégration shell (OSC 7, 133, 633, 697…).
+    /// Intégration shell non prise en charge (OSC 633, 697, 3008) ou
+    /// malformée (OSC 7 non décodable, OSC 133 de type inconnu). Les OSC 7
+    /// et 133 valides remontent en [`Genre::DossierCourant`] et
+    /// [`Genre::MarqueShell`].
     IntegrationShell,
     /// Police (OSC 50) : vecteur d'attaque connu (CVE-2022-45063).
     Police,
@@ -108,11 +119,160 @@ pub enum TypeBinaire {
     Inconnu,
 }
 
+/// Requête d'état : séquence à laquelle le terminal répond en écrivant dans
+/// l'entrée, donc vers le serveur. Le filtre ne répond jamais lui-même ; il
+/// décide quelles requêtes atteignent le terminal.
+///
+/// Pour chacune : ce que la réponse révèle au serveur, et qui en a besoin.
+/// La colonne « politique » renvoie au champ de [`crate::Politique`] qui
+/// l'autorise ; « jamais » signifie bloquée dans tous les profils.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Requete {
+    /// DA1 (`CSI c`) — révèle la classe du terminal et ses options (sixel…).
+    /// Sert de « barrière » à fish ≥ 4, neovim et tmux : ils envoient leurs
+    /// requêtes puis DA1 et attendent sa réponse. Politique :
+    /// `attributs_terminal`.
+    Da1,
+    /// DA2 (`CSI > c`) — révèle le type de terminal et un numéro de
+    /// version grossier. vim (`termresponse`) et tmux s'en servent pour
+    /// choisir l'encodage souris/clavier. Politique : `attributs_terminal`.
+    Da2,
+    /// DA3 (`CSI = c`) — révèle l'identifiant d'unité (identifiant stable
+    /// du terminal : traçage). Personne n'en a besoin. Jamais.
+    Da3,
+    /// DECID (`ESC Z`) — ancienne forme de DA1. Jamais (DA1 suffit).
+    Decid,
+    /// DECREQTPARM (`CSI x`) — paramètres de ligne série. Jamais.
+    Decreqtparm,
+    /// XTVERSION (`CSI > q`) — révèle le nom et la version EXACTE du
+    /// terminal, de quoi cibler une faille connue. fish et neovim s'en
+    /// passent (repli sur DA1/DA2). Jamais.
+    Xtversion,
+    /// DSR 5 (`CSI 5 n`) — état du terminal ; réponse fixe (`CSI 0 n`).
+    /// Politique : `position_curseur`.
+    EtatTerminal,
+    /// DSR 6 / CPR (`CSI 6 n`) — révèle la position du curseur. Utilisé par
+    /// zsh, fish, vim (largeur ambiguë), tmux, les lignes d'invite
+    /// multi-lignes. Politique : `position_curseur`.
+    PositionCurseur,
+    /// DECXCPR (`CSI ? 6 n`) — position du curseur et page. Politique :
+    /// `position_curseur`.
+    PositionCurseurEtendue,
+    /// Autres DSR privés (`CSI ? n` : imprimante, UDK, clavier, schéma de
+    /// couleurs, etc.). Jamais.
+    DsrPrive,
+    /// DECRQM (`CSI Ps $ p`, `CSI ? Ps $ p`) — révèle si un mode est actif
+    /// et s'il est connu (sortie synchronisée 2026, graphèmes 2027…).
+    /// neovim, vim, tmux, fish. Politique : `requete_modes`.
+    Decrqm,
+    /// `CSI 18 t` — taille de la zone de texte en caractères (déjà connue
+    /// du serveur par le canal SSH). vim, neovim. Politique : `taille_texte`.
+    TailleTexte,
+    /// `CSI 14 t` — taille de la zone de texte en pixels ; nécessaire aux
+    /// programmes qui dimensionnent des images sixel. Politique :
+    /// `taille_pixels`, et seulement si `sixel`.
+    TailleZonePixels,
+    /// `CSI 16 t` — taille d'une cellule en pixels (même usage). Politique :
+    /// `taille_pixels`, et seulement si `sixel`.
+    TailleCellulePixels,
+    /// `CSI 14 ; 2 t` — taille de la fenêtre de l'application en pixels.
+    /// Jamais.
+    TailleFenetrePixels,
+    /// `CSI 11 t` — fenêtre iconifiée ou non (révèle si l'utilisateur
+    /// regarde). Jamais.
+    EtatFenetre,
+    /// `CSI 13 t` — position de la fenêtre à l'écran. Jamais.
+    PositionFenetre,
+    /// `CSI 15 t`, `CSI 19 t` — taille de l'écran (pixels ou caractères) :
+    /// empreinte du poste. Jamais.
+    TailleEcran,
+    /// DECRQPSR (`CSI Ps $ w`) — état du curseur, des jeux de caractères
+    /// et des tabulations. Jamais.
+    Decrqpsr,
+    /// DECRQTSR (`CSI Ps $ u`) — état complet du terminal. Jamais.
+    Decrqtsr,
+    /// Requête du protocole clavier kitty (`CSI ? u`) — révèle les options
+    /// clavier actives. fish ≥ 4, neovim, vim ≥ 9.1. Politique :
+    /// `requete_clavier`.
+    ClavierKitty,
+    /// XTQMODKEYS (`CSI ? m`) — options modifyOtherKeys. Jamais (vim et
+    /// neovim n'en dépendent pas).
+    Xtqmodkeys,
+    /// XTSMGRAPHICS (`CSI ? Pi ; Pa ; Pv S`) — capacités graphiques. Jamais.
+    Xtsmgraphics,
+    /// Requête de couleur (`OSC 10…19 ; ?`) : premier plan, fond, curseur…
+    /// L'application applique son propre profil de couleurs. Jamais
+    /// (vim/neovim perdent la détection automatique clair/sombre).
+    Couleur,
+    /// Requête de palette (`OSC 4 ; n ; ?`). Jamais.
+    Palette,
+}
+
+impl Requete {
+    /// Toutes les requêtes connues du filtre.
+    pub const TOUTES: &'static [Requete] = &[
+        Requete::Da1,
+        Requete::Da2,
+        Requete::Da3,
+        Requete::Decid,
+        Requete::Decreqtparm,
+        Requete::Xtversion,
+        Requete::EtatTerminal,
+        Requete::PositionCurseur,
+        Requete::PositionCurseurEtendue,
+        Requete::DsrPrive,
+        Requete::Decrqm,
+        Requete::TailleTexte,
+        Requete::TailleZonePixels,
+        Requete::TailleCellulePixels,
+        Requete::TailleFenetrePixels,
+        Requete::EtatFenetre,
+        Requete::PositionFenetre,
+        Requete::TailleEcran,
+        Requete::Decrqpsr,
+        Requete::Decrqtsr,
+        Requete::ClavierKitty,
+        Requete::Xtqmodkeys,
+        Requete::Xtsmgraphics,
+        Requete::Couleur,
+        Requete::Palette,
+    ];
+
+    /// `true` si la requête est bloquée quelle que soit la politique.
+    pub fn jamais_transmise(self) -> bool {
+        !matches!(
+            self,
+            Requete::Da1
+                | Requete::Da2
+                | Requete::EtatTerminal
+                | Requete::PositionCurseur
+                | Requete::PositionCurseurEtendue
+                | Requete::Decrqm
+                | Requete::TailleTexte
+                | Requete::TailleZonePixels
+                | Requete::TailleCellulePixels
+                | Requete::ClavierKitty
+        )
+    }
+}
+
+/// Marque d'intégration shell (OSC 133, « FinalTerm »).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Marque {
+    /// `OSC 133 ; A` : début de l'invite.
+    DebutInvite,
+    /// `OSC 133 ; B` : fin de l'invite, début de la saisie de la commande.
+    DebutCommande,
+    /// `OSC 133 ; C` : commande lancée, début de sa sortie.
+    DebutSortie,
+    /// `OSC 133 ; D [; code]` : commande terminée.
+    FinCommande,
+}
+
 /// Origine d'un texte nettoyé.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContexteTexte {
-    /// Titre de fenêtre / d'onglet (OSC 0/1/2).
-    Titre,
     /// Notification (OSC 9/777/99).
     Notification,
     /// URL d'hyperlien (OSC 8).
@@ -180,8 +340,60 @@ pub enum Genre {
         /// `false` si demandée par l'UI.
         automatique: bool,
     },
-    /// Texte transmis ou exposé après modification (titre, notification,
-    /// URL) : caractères retirés et/ou troncature.
+    /// Titre de fenêtre/onglet demandé par le serveur (OSC 0/1/2). Il n'est
+    /// JAMAIS appliqué : le nom de la fenêtre vient du profil et de la
+    /// connexion. Remonté pour information (journal), gravité Info.
+    TitreIgnore {
+        /// Numéro OSC (0 : titre et icône, 1 : icône, 2 : titre).
+        osc: u8,
+        /// Texte nettoyé (C0/C1/bidi retirés) et tronqué.
+        texte: String,
+        /// Caractères retirés au nettoyage.
+        retires: usize,
+        /// `true` si le texte a été tronqué.
+        tronque: bool,
+    },
+    /// Dossier courant annoncé par le shell (OSC 7, URI `file://` décodée).
+    /// Jamais transmis au rendu. L'hôte est fourni tel qu'annoncé : à
+    /// l'application de rejeter un hôte qui n'est pas celui de la connexion.
+    DossierCourant {
+        /// Hôte annoncé (`None` si vide, `file:///chemin`).
+        hote: Option<String>,
+        /// Chemin absolu décodé (UTF-8 valide, sans contrôle).
+        chemin: String,
+    },
+    /// Marque d'intégration shell (OSC 133). Jamais transmise au rendu.
+    MarqueShell {
+        /// Type de marque.
+        marque: Marque,
+        /// Code de sortie (`OSC 133 ; D ; code`), s'il est présent et
+        /// numérique.
+        code_sortie: Option<i32>,
+    },
+    /// Écritures de couleurs (OSC 4, 10…19, 104, 105, 110…119) retirées
+    /// pendant l'appel (agrégées) : le serveur ne redéfinit pas les
+    /// couleurs de l'application. Gravité Info.
+    CouleursIgnorees {
+        /// Nombre de séquences retirées.
+        nombre: usize,
+    },
+    /// Requêtes autorisées mais bloquées par le limiteur de débit pendant
+    /// l'appel (agrégées). Gravité Alerte pour l'appel où le plafond d'une
+    /// tranche est franchi pour la première fois, Info ensuite.
+    RequetesLimitees {
+        /// Nombre de requêtes bloquées pendant l'appel.
+        nombre: usize,
+        /// Plafond par tranche de [`crate::TRANCHE_DEBIT`] octets.
+        plafond: usize,
+    },
+    /// Requêtes autorisées mais bloquées parce que les requêtes sont
+    /// suspendues ([`crate::Filtre::suspendre_requetes`]) ; agrégées par
+    /// appel. Gravité Info.
+    RequetesSuspendues {
+        /// Nombre de requêtes bloquées pendant l'appel.
+        nombre: usize,
+    },
+    /// Texte exposé après modification (notification, URL) : caractères retirés et/ou troncature.
     TexteNettoye {
         /// Origine du texte.
         contexte: ContexteTexte,
