@@ -173,7 +173,7 @@ fn w3_e02_execution_locale() {
     let injections: Vec<(&str, Box<dyn Fn(&Path) -> Vec<String>>)> = vec![
         ("ProxyCommand", Box::new(|m: &Path| vec![format!("ProxyCommand cmd.exe /c echo x> {}", fwd(m))])),
         ("LocalCommand", Box::new(|m: &Path| vec!["PermitLocalCommand yes".into(), format!("LocalCommand echo x> {}", fwd(m))])),
-        ("KnownHostsCommand", Box::new(|m: &Path| vec![format!("KnownHostsCommand C:/Windows/System32/cmd.exe /c copy nul {}", m.display())])),
+        ("KnownHostsCommand", Box::new(|m: &Path| vec![format!("KnownHostsCommand C:/Windows/System32/cmd.exe /c echo x> {}", fwd(m))])),
         ("Match exec", Box::new(|m: &Path| vec![format!("Match exec \"echo x> {}\"", fwd(m)), "Host *".into()])),
     ];
     let mut fails = vec![];
@@ -186,7 +186,10 @@ fn w3_e02_execution_locale() {
             let mut s2 = setup(&format!("w3-e02-{i}"), true);
             s2.params.injected_first = inj(&m);
             let (code, err, kids) = run_to_end(&s2, sb.clone(), &[]);
-            let ran = m.exists();
+            // Exécuté = le marqueur existe OU un processus enfant a été créé
+            // (la création de processus est la porte ; le marqueur peut
+            // manquer pour une raison de syntaxe de la commande).
+            let ran = m.exists() || !kids.is_empty();
             if ran {
                 executed += 1;
             }
