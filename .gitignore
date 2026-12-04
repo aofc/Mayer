@@ -9,3 +9,8 @@ crates/filtre-vt/fuzz/coverage/
 spikes/russh-spike/fixtures/
 spikes/russh-spike/.src/
 .DS_Store
+# Spike libssh : clés de test (scripts/gen-fixtures.sh), sources tierces
+# téléchargées (libssh, OpenSSL) et artefacts de build
+spikes/libssh-spike/fixtures/
+spikes/libssh-spike/third_party/
+spikes/libssh-spike/build/

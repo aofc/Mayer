@@ -1,0 +1,75 @@
+--- versions
+OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)
+libssh       : 0.12.2/openssl
+OpenSSL      : OpenSSL 3.5.10 1 Dec 2026 (0x305000a0)
+backend      : OpenSSL (libcrypto statique)
+--- options CMake effectives (config.h)
+  #define HAVE_OPENSSL_ECC 1
+  #define HAVE_OPENSSL_EVP_CHACHA20 1
+  #define HAVE_OPENSSL_EVP_KDF_CTX 1
+  #define HAVE_OPENSSL_MLKEM 1
+  #define HAVE_MLKEM1024 1
+  #define HAVE_LIBCRYPTO 1
+  /* #undef HAVE_LIBFIDO2 */
+  /* #undef WITH_GSSAPI */
+  /* #undef WITH_ZLIB */
+  /* #undef WITH_SERVER */
+  #define WITH_GEX 1
+  #define WITH_EXEC 1
+  /* #undef WITH_FIDO2 */
+--- objets de libssh.a issus de src/external (code crypto embarqué)
+        1 bcrypt_pbkdf.c.o
+        1 blowfish.c.o
+        2 sntrup761.c.o
+--- symboles DÉFINIS par libssh.a qui sont des primitives internes
+  Blowfish_decipher
+  Blowfish_encipher
+  Blowfish_expand0state
+  Blowfish_expandstate
+  Blowfish_initstate
+  Blowfish_stream2word
+  MLKEM768_INFO
+  bcrypt_pbkdf
+  sntrup761_dec
+  sntrup761_enc
+  sntrup761_keypair
+  ssh_blf_cbc_decrypt
+  ssh_blf_cbc_encrypt
+  ssh_blf_dec
+  ssh_blf_ecb_decrypt
+  ssh_blf_ecb_encrypt
+  ssh_blf_enc
+  ssh_blf_key
+  ssh_client_sntrup761x25519_init
+  ssh_client_sntrup761x25519_remove_callbacks
+--- absents (doivent être vides) : chacha/poly1305/ed25519/curve25519/ML-KEM internes
+--- primitives OpenSSL appelées par libssh (symboles non définis, extraits)
+  nombre de symboles OpenSSL importés : 141
+  EVP_DigestSign
+  EVP_DigestSignFinal
+  EVP_DigestSignInit
+  EVP_DigestSignUpdate
+  EVP_KDF_fetch
+  EVP_MAC_fetch
+  EVP_PKEY_decapsulate
+  EVP_PKEY_decapsulate_init
+  EVP_PKEY_derive
+  EVP_PKEY_derive_init
+  EVP_PKEY_derive_set_peer
+  EVP_PKEY_encapsulate
+  EVP_PKEY_encapsulate_init
+  EVP_PKEY_new_raw_private_key
+  EVP_PKEY_new_raw_public_key
+  EVP_PKEY_new_raw_public_key_ex
+  EVP_aes_256_ctr
+  EVP_aes_256_gcm
+  EVP_chacha20
+  RAND_bytes
+--- binaire final : dépendances dynamiques (pas de libcrypto.so)
+  	linux-vdso.so.1 (0x0000ffff976bc000)
+  	libgcc_s.so.1 => /usr/lib/aarch64-linux-gnu/libgcc_s.so.1 (0x0000ffff970e0000)
+  	libc.so.6 => /usr/lib/aarch64-linux-gnu/libc.so.6 (0x0000ffff96f00000)
+  	/lib/ld-linux-aarch64.so.1 (0x0000ffff976c0000)
+--- une seule copie d'OpenSSL dans le binaire (libssh + crate openssl)
+  définitions de OPENSSL_init_crypto : 1
+  taille : 6.5M (release, non strippé)

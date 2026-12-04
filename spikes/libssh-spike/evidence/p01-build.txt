@@ -1,0 +1,2 @@
+== Point 1 : build + audit crypto ==
+    Finished `release` profile [optimized] target(s) in 0.45s

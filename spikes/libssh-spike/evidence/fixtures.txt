@@ -1,0 +1,28 @@
+user_cert_short-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com user certificate
+        Public key: ED25519-CERT SHA256:6TBboHAJjpvMIK0+WNt/9SzPCiptZTVxaJrMZphEGk0
+        Signing CA: ED25519 SHA256:MKF9vVUGK6IKvJLcXDB67ijaklbOcfeKVAHYtY62xsc (using ssh-ed25519)
+        Key ID: "spike-short-lived"
+        Serial: 0
+        Valid: from 2026-12-04T09:22:54 to 2026-12-04T09:33:54
+        Principals: 
+                spike
+        Critical Options: (none)
+        Extensions: 
+                permit-X11-forwarding
+                permit-agent-forwarding
+                permit-port-forwarding
+                permit-pty
+                permit-user-rc
+ssh_host_ed25519_key-cert.pub:
+        Type: ssh-ed25519-cert-v01@openssh.com host certificate
+        Public key: ED25519-CERT SHA256:nUJ5OJplK4BPq+5nvo48CFIejGRCX1g5ToLxC0FNjws
+        Signing CA: ED25519 SHA256:qK/5cPbJBKkmvil+/0jAsnkDJyFH55oC8BSG8HfWKdY (using ssh-ed25519)
+        Key ID: "sshd-spike-host"
+        Serial: 0
+        Valid: from 2026-12-04T09:18:54 to 2026-12-04T10:23:54
+        Principals: 
+                sshd.spike.test
+        Critical Options: (none)
+        Extensions: (none)
+fixtures OK dans /Users/robin/mayer/spikes/libssh-spike/fixtures

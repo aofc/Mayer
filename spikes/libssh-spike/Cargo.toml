@@ -1,0 +1,28 @@
+[package]
+name = "libssh-spike"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Spike : libssh 0.12 (backend OpenSSL 3.5 LTS statique) derrière une frontière FFI Rust, signature déléguée à un coffre"
+
+# Spike autonome : son propre workspace (hors du workspace racine, sans y toucher).
+[workspace]
+
+[[bin]]
+name = "libssh-spike"
+path = "src/main.rs"
+
+[[bin]]
+name = "vault"
+path = "src/bin/vault.rs"
+
+[dependencies]
+anyhow = "1"
+libc = "0.2"
+# Le crate openssl est lié au MÊME libcrypto.a statique que libssh
+# (OPENSSL_DIR=build/prefix, OPENSSL_STATIC=1 : voir .cargo/config.toml).
+# Pas de feature `vendored` : on contrôle nous-mêmes la version 3.5 LTS.
+openssl = "0.10"
+
+[build-dependencies]
+cc = "1"

@@ -1,0 +1,132 @@
+== Tests live (libssh 0.12.2 non patché) ==
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running tests/m1.rs (target/debug/build/libssh-spike/6f34183ab95f42b9/out/m1-6f34183ab95f42b9)
+
+running 13 tests
+test p01_backend_is_openssl_35 ...   libssh = 0.12.2/openssl ; OpenSSL = OpenSSL 3.5.10 1 Dec 2026 (0x305000a0)
+ok
+test p02_ed25519_publickey_auth ...   kex=Some("mlkem768x25519-sha256") cipher=Some("chacha20-poly1305@openssh.com") id -un -> "spike" (exit Some(0))
+  sshd :
+    | Accepted publickey for spike from 172.18.0.1 port 38636 ssh2: ED25519 SHA256:pJc+ebM7TcbN+le3RWtQsPSFiUtopLF6tS3kyGRMwF0
+ok
+test p03_probe_without_signature ...   sonde 0 ed25519 installée -> PkOk
+  sonde 1 ed25519 installée -> PkOk
+  sonde 2 ed25519 installée -> PkOk
+  sonde 3 ed25519 installée -> PkOk
+  sonde 4 ed25519 installée -> PkOk
+  sonde certificat (ssh-ed25519-cert-v01@openssh.com) -> PkOk
+  sonde sk-ed25519 (sk-ssh-ed25519@openssh.com) -> PkOk
+  sonde sk-ecdsa (sk-ecdsa-sha2-nistp256@openssh.com) -> PkOk
+  8 sondes PK_OK puis auth signée : Success (MaxAuthTries 3 non consommé)
+  sonde clé non installée -> Denied
+  sshd : 9 sondes sans signature (PK_OK)
+    | Postponed publickey-hostbound-v00@openssh.com for spike from 172.18.0.1 port 38638 ssh2 [preauth]
+    | Postponed publickey-hostbound-v00@openssh.com for spike from 172.18.0.1 port 38638 ssh2 [preauth]
+  sshd :
+    | Accepted publickey for spike from 172.18.0.1 port 38638 ssh2: ED25519 SHA256:pJc+ebM7TcbN+le3RWtQsPSFiUtopLF6tS3kyGRMwF0
+    | Failed publickey for spike from 172.18.0.1 port 38650 ssh2: ED25519 SHA256:CmAYGAAs3P+XfuipTzWn8yTf5rO4vb40Ht24+6V4zzA
+ok
+test p04_sk_keys_via_vault ...   sk-ed25519 -> Success
+  coffre :
+    | vault[182351] SIGN accordé : identité=sk-ed25519(flags=0x1) user=spike alg=sk-ssh-ed25519@openssh.com session_id=78c40e230dbb773e… hostbound=ssh-ed25519 SHA256:nUJ5OJplK4BPq+5nvo48CFIejGRCX1g5ToLxC0FNjws flags=0x0 (267 octets signés par OpenSSL)
+  sshd :
+    | Accepted publickey for spike from 172.18.0.1 port 38658 ssh2: ED25519-SK SHA256:kSqnUJciU+Lohd3/YImZcU/krFqKssZt7HcaahmLa1s
+  sk-ecdsa -> Success
+  coffre :
+    | vault[182416] SIGN accordé : identité=sk-ecdsa(flags=0x1) user=spike alg=sk-ecdsa-sha2-nistp256@openssh.com session_id=a80d16fce3e4049c… hostbound=ssh-ed25519 SHA256:nUJ5OJplK4BPq+5nvo48CFIejGRCX1g5ToLxC0FNjws flags=0x0 (328 octets signés par OpenSSL)
+  sshd :
+    | Accepted publickey for spike from 172.18.0.1 port 38660 ssh2: ECDSA-SK SHA256:IWwnV82LPAAiyNLakY4QdDnAJmQSi1TmUgYMsKcPSH8
+  sk-ed25519 flags=0 -> Denied
+  sshd :
+    | public key ED25519-SK SHA256:kSqnUJciU+Lohd3/YImZcU/krFqKssZt7HcaahmLa1s signature for spike from 172.18.0.1 port 38670 rejected: user presence (authenticator touch) requirement not met
+ok
+test p05_user_certificates ...   cert-short -> Success
+  sshd :
+    | Accepted certificate ID "spike-short-lived" (serial 0) signed by ED25519 CA SHA256:MKF9vVUGK6IKvJLcXDB67ijaklbOcfeKVAHYtY62xsc via /etc/ssh/keys/user_ca.pub
+    | Accepted certificate ID "spike-short-lived" (serial 0) signed by ED25519 CA SHA256:MKF9vVUGK6IKvJLcXDB67ijaklbOcfeKVAHYtY62xsc via /etc/ssh/keys/user_ca.pub
+  cert-expired -> Denied
+  sshd :
+    | debug3: auth_shadow_acctexpired: today 20791 sp_expire -1 days left -20792
+    | Refusing certificate ID "spike-expired" serial=0 signed by ED25519 CA SHA256:MKF9vVUGK6IKvJLcXDB67ijaklbOcfeKVAHYtY62xsc: Certificate invalid: expired
+  cert-wrongprinc -> Denied
+  sshd :
+    | Refusing certificate ID "spike-wrong-princ" serial=0 signed by ED25519 CA SHA256:MKF9vVUGK6IKvJLcXDB67ijaklbOcfeKVAHYtY62xsc: Certificate invalid: name is not a listed principal
+    | debug3: Refused Certificate ID "spike-wrong-princ" serial=0: Certificate invalid: name is not a listed principal
+  cert-rogue -> Denied
+  sshd :
+    | debug2: user_cert_trusted_ca: CA ED25519 SHA256:gOgXLlZjDbpam9K+mvCmAvZXdaSHw6d2Y7vUgy155es is not listed in /etc/ssh/keys/user_ca.pub: key not found
+ok
+test p06_host_certificates ...     libssh | [3] ssh_client_select_hostkeys: ssh_client_select_hostkeys: Order of wanted host keys: "ssh-ed25519"
+  certificat demandé ; clé d'hôte négociée : ssh-ed25519
+  ssh_session_is_known_server avec un fichier ne contenant que @cert-authority -> Unknown
+  sshd :
+    | debug2: host key algorithms: ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256 [preauth]
+    | debug2: host key algorithms: ssh-ed25519 [preauth]
+    | debug1: kex: host key algorithm: ssh-ed25519 [preauth]
+    | debug2: host key algorithms: ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256 [preauth]
+  vérif. applicative (Rust + OpenSSL), AC de confiance -> Ok(("sshd-spike-host", ["sshd.spike.test"]))
+  AC non reconnue -> Some("AC du certificat non listée en @cert-authority pour [127.0.0.1]:23022")
+  principal absent -> Some("autre.spike.test absent des principals [\"sshd.spike.test\"]")
+  clé nue ssh-ed25519 + known_hosts simple -> Ok
+ok
+test p07_update_hostkeys ...   journal libssh :
+    | [3] ssh_packet_process: ssh_packet_process: Dispatching handler for packet type 80
+    | [1] ssh_packet_process: ssh_packet_process: Couldn't do anything with packet type 80
+    | [3] packet_send2: packet_send2: packet: wrote [type=3, len=16, padding_size=10, comp=5, payload=5]
+  sshd :
+    | debug3: notify_hostkeys: key 0: ssh-ed25519 SHA256:nUJ5OJplK4BPq+5nvo48CFIejGRCX1g5ToLxC0FNjws
+    | debug3: notify_hostkeys: key 1: ecdsa-sha2-nistp256 SHA256:mYnjjl/JL48u2Ahm4yzpjtmrUgd6y/zNxjL656YuQ7k
+    | debug3: notify_hostkeys: sent 2 hostkeys
+ok
+test p08_pq_kex ...   port 23022 KEX demandé None -> négocié mlkem768x25519-sha256 (cipher Some("chacha20-poly1305@openssh.com"), mac Some("aead-poly1305"))
+  sshd :
+    | debug1: kex: algorithm: mlkem768x25519-sha256 [preauth]
+  port 23022 KEX demandé Some("mlkem768x25519-sha256") -> négocié mlkem768x25519-sha256 (cipher Some("chacha20-poly1305@openssh.com"), mac Some("aead-poly1305"))
+  sshd :
+    | debug1: kex: algorithm: mlkem768x25519-sha256 [preauth]
+  port 23223 KEX demandé None -> négocié sntrup761x25519-sha512 (cipher Some("chacha20-poly1305@openssh.com"), mac Some("aead-poly1305"))
+  sshd :
+    | debug1: kex: algorithm: sntrup761x25519-sha512 [preauth]
+  port 23223 KEX demandé Some("sntrup761x25519-sha512@openssh.com") -> négocié sntrup761x25519-sha512@openssh.com (cipher Some("chacha20-poly1305@openssh.com"), mac Some("aead-poly1305"))
+  sshd :
+    | debug1: kex: algorithm: sntrup761x25519-sha512@openssh.com [preauth]
+ok
+test p09a_client_keepalive ...   keepalive 0 -> KeepaliveOutcome { rc: -1, alive: true, error: "Global request keepalive@openssh.com failed" }
+  keepalive 1 -> KeepaliveOutcome { rc: -1, alive: true, error: "Global request keepalive@openssh.com failed" }
+  keepalive 2 -> KeepaliveOutcome { rc: -1, alive: true, error: "Global request keepalive@openssh.com failed" }
+  sshd :
+    | debug1: server_input_global_request: rtype keepalive@openssh.com want_reply 1
+    | debug1: server_input_global_request: rtype keepalive@openssh.com want_reply 1
+    | debug1: server_input_global_request: rtype keepalive@openssh.com want_reply 1
+ok
+test p09b_server_clientalive_answered ...   exec 4 s sous ClientAliveInterval=1/CountMax=2 -> "vivant" en 4.007815586s
+  sshd (6 lignes keepalive) :
+    | debug2: channel 0: request keepalive@openssh.com confirm 1
+    | debug1: Got 100/6 for keepalive
+    | debug2: channel 0: request keepalive@openssh.com confirm 1
+    | debug1: Got 100/7 for keepalive
+ok
+test p09c_dead_peer_detection ... libssh-spike-sshd-ka
+libssh-spike-sshd-ka
+  pair gelé : keepalive -> KeepaliveOutcome { rc: -2, alive: true, error: "" } après 3.003857918s ; connecté = true
+ok
+test p10_refuse_sha1_and_short_rsa ...   ssh-rsa (SHA-1) seul, config PAR DÉFAUT -> Err("ssh_connect : kex error : no match for method server host key algo: server [ssh-rsa], client [ssh-ed25519,ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,ecdsa-sha2-nistp256,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256]")
+  ssh-rsa réactivé explicitement (contrôle) -> Ok("connecté, clé ssh-rsa")
+  RSA-2048 rsa-sha2-512, config PAR DÉFAUT (min 1024) -> Ok("connecté, clé ssh-rsa")
+  RSA-2048 avec SSH_OPTIONS_RSA_MIN_SIZE=3072 -> Err("ssh_connect : Failed to verify server hostkey signature")
+  RSA-3072 avec SSH_OPTIONS_RSA_MIN_SIZE=3072 -> Ok("connecté, clé ssh-rsa")
+  sshd 2222 :
+    | Unable to negotiate with 172.18.0.1 port 59920: no matching host key type found. Their offer: ssh-ed25519,ecdsa-sha2-nistp521,ecdsa-sha2-nistp384,ecdsa-sha2-nistp256,sk-ssh-ed25519@openssh.com,sk-ecdsa-sha2-nistp256@openssh.com,rsa-sha2-512,rsa-sha2-256 [preauth]
+ok
+test p11_delegated_signature_vault_process ...   moteur pid=182186, coffre pid=183418 -> Success
+    coffre | vault[183418] prêt, identités : ["unknown", "ed25519"]
+    coffre | vault[183418] REQUEST_IDENTITIES -> 2 identité(s)
+    coffre | vault[183418] SIGN accordé : identité=ed25519 user=spike alg=ssh-ed25519 session_id=e7234cfd7c6a42e6… hostbound=ssh-ed25519 SHA256:nUJ5OJplK4BPq+5nvo48CFIejGRCX1g5ToLxC0FNjws flags=0x0 (229 octets signés par OpenSSL)
+  sshd :
+    | Failed publickey for spike from 172.18.0.1 port 37604 ssh2: ED25519 SHA256:CmAYGAAs3P+XfuipTzWn8yTf5rO4vb40Ht24+6V4zzA
+    | Accepted publickey for spike from 172.18.0.1 port 37604 ssh2: ED25519 SHA256:pJc+ebM7TcbN+le3RWtQsPSFiUtopLF6tS3kyGRMwF0
+  SIGN_REQUEST sur données arbitraires -> réponse 5
+ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.43s
+

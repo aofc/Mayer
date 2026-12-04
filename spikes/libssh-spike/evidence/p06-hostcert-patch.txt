@@ -1,0 +1,23 @@
+== Point 6 avec patches/0001 (certificats d'hôte) ==
+   Compiling libssh-spike v0.1.0 (/Users/robin/mayer/spikes/libssh-spike)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s
+     Running tests/m1.rs (target/hostcert/debug/build/libssh-spike/6f34183ab95f42b9/out/m1-6f34183ab95f42b9)
+
+running 1 test
+    libssh | [3] ssh_client_select_hostkeys: ssh_client_select_hostkeys: Order of wanted host keys: "ssh-ed25519-cert-v01@openssh.com,ssh-ed25519"
+  certificat demandé ; clé d'hôte négociée : ssh-ed25519-cert-v01@openssh.com
+  ssh_session_is_known_server avec un fichier ne contenant que @cert-authority -> Unknown
+  sshd :
+    | debug2: host key algorithms: ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256 [preauth]
+    | debug2: host key algorithms: ssh-ed25519-cert-v01@openssh.com,ssh-ed25519 [preauth]
+    | debug1: kex: host key algorithm: ssh-ed25519-cert-v01@openssh.com [preauth]
+    | debug2: host key algorithms: ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256 [preauth]
+  (libssh patché : certificat reçu du serveur)
+  vérif. applicative (Rust + OpenSSL), AC de confiance -> Ok(("sshd-spike-host", ["sshd.spike.test"]))
+  AC non reconnue -> Some("AC du certificat non listée en @cert-authority pour [127.0.0.1]:23022")
+  principal absent -> Some("autre.spike.test absent des principals [\"sshd.spike.test\"]")
+  clé nue ssh-ed25519 + known_hosts simple -> Ok
+test p06_host_certificates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.38s
+

@@ -1,0 +1,97 @@
+OpenSSL 3.5.10 1 Dec 2026 (Library: OpenSSL 3.5.10 1 Dec 2026)
+built on: Fri Dec  4 14:04:10 2026 UTC
+platform: linux-aarch64
+-- Performing Test REQUIRED_FLAGS_WERROR
+-- Performing Test REQUIRED_FLAGS_WERROR - Success
+-- Performing Test WITH_WERROR_ADDRESS_FLAG
+-- Performing Test WITH_WERROR_ADDRESS_FLAG - Success
+-- Performing Test WITH_WERROR_STRICT_PROTOTYPES_FLAG
+-- Performing Test WITH_WERROR_STRICT_PROTOTYPES_FLAG - Success
+-- Performing Test WITH_WERROR_WRITE_STRINGS_FLAG
+-- Performing Test WITH_WERROR_WRITE_STRINGS_FLAG - Success
+-- Performing Test WITH_WERROR_IMPLICIT_FUNCTION_DECLARATION_FLAG
+-- Performing Test WITH_WERROR_IMPLICIT_FUNCTION_DECLARATION_FLAG - Success
+-- Performing Test WITH_WERROR_POINTER_ARITH_FLAG
+-- Performing Test WITH_WERROR_POINTER_ARITH_FLAG - Success
+-- Performing Test WITH_WERROR_DECLARATION_AFTER_STATEMENT_FLAG
+-- Performing Test WITH_WERROR_DECLARATION_AFTER_STATEMENT_FLAG - Success
+-- Performing Test WITH_WERROR_RETURN_TYPE_FLAG
+-- Performing Test WITH_WERROR_RETURN_TYPE_FLAG - Success
+-- Performing Test WITH_WERROR_UNINITIALIZED_FLAG
+-- Performing Test WITH_WERROR_UNINITIALIZED_FLAG - Success
+-- Performing Test WITH_WERROR_STRICT_OVERFLOW_FLAG
+-- Performing Test WITH_WERROR_STRICT_OVERFLOW_FLAG - Success
+-- Performing Test WITH_WERROR_OLD_STYLE_DEFINITION_FLAG
+-- Performing Test WITH_WERROR_OLD_STYLE_DEFINITION_FLAG - Success
+-- Performing Test WITH_WERROR_IMPLICIT_INT_FLAG
+-- Performing Test WITH_WERROR_IMPLICIT_INT_FLAG - Success
+-- Performing Test WITH_WERROR_INT_CONVERSION_FLAG
+-- Performing Test WITH_WERROR_INT_CONVERSION_FLAG - Success
+-- Performing Test WITH_WERROR_UNUSED_VARIABLE_FLAG
+-- Performing Test WITH_WERROR_UNUSED_VARIABLE_FLAG - Success
+-- Performing Test WITH_WERROR_FORMAT_SECURITY_FLAG
+-- Performing Test WITH_WERROR_FORMAT_SECURITY_FLAG - Success
+-- Found Threads: TRUE
+-- Found OpenSSL: /Users/robin/mayer/spikes/libssh-spike/build/prefix/lib/libcrypto.a (found suitable version "3.5.10", minimum required is "1.1.1")
+-- Found Python: /usr/bin/python3 (found version "3.14.4") found components: Interpreter
+-- Could not find `abimap` in PATH. It can be found in PyPI as `abimap` (try `pip install abimap`)
+-- Looking for argp_parse - found
+-- Looking for argp.h - found
+-- Looking for pty.h - found
+-- Looking for utmp.h - found
+-- Looking for termios.h - found
+-- Looking for unistd.h - found
+-- Looking for stdint.h - found
+-- Looking for util.h - not found
+-- Looking for libutil.h - not found
+-- Looking for sys/time.h - found
+-- Looking for sys/utime.h - not found
+-- Looking for sys/param.h - found
+-- Looking for arpa/inet.h - found
+-- Looking for byteswap.h - found
+-- Looking for glob.h - found
+-- Looking for valgrind/valgrind.h - not found
+-- Looking for ifaddrs.h - found
+-- Looking for openssl/des.h
+-- Looking for openssl/des.h - found
+-- Looking for openssl/aes.h
+-- Looking for openssl/aes.h - found
+-- Looking for openssl/ecdh.h
+-- Looking for openssl/ecdh.h - found
+-- Looking for openssl/ec.h
+-- Looking for openssl/ec.h - found
+-- Looking for openssl/ecdsa.h
+-- Looking for openssl/ecdsa.h - found
+-- Looking for EVP_KDF_CTX_new_id - not found
+-- Looking for EVP_KDF_CTX_new - found
+-- Looking for FIPS_mode - not found
+-- Looking for RAND_priv_bytes - found
+-- Looking for EVP_chacha20
+-- Looking for EVP_chacha20 - found
+-- Looking for isblank - found
+-- Looking for strncpy - found
+-- Looking for strndup - found
+-- Looking for strtoull - found
+-- Looking for explicit_bzero - found
+-- Looking for memset_explicit - found
+-- Looking for memset_s - not found
+-- Looking for glob - found
+-- Looking for vsnprintf - found
+-- Looking for snprintf - found
+-- Looking for poll - found
+-- Looking for select - found
+-- Looking for getaddrinfo - found
+-- Looking for ntohll - not found
+-- Looking for htonll - not found
+-- Looking for clock_gettime in rt - found
+-- Looking for forkpty in util - found
+-- Looking for cfmakeraw - found
+-- Looking for __strtoull - not found
+-- Threads_FOUND=TRUE
+-- With FIDO2/U2F support: OFF
+[67/69] Building C object src/CMakeFiles/ssh.dir/pki_crypto.c.o
+[68/69] Building C object src/CMakeFiles/ssh.dir/sftp.c.o
+[69/69] Linking C static library src/libssh.a
+-rw-r--r-- 1 agent agent 12429740 Dec  4 09:04 /Users/robin/mayer/spikes/libssh-spike/build/prefix/lib/libcrypto.a
+-rw-r--r-- 1 agent agent  4579772 Dec  4 09:04 /Users/robin/mayer/spikes/libssh-spike/build/prefix/lib/libssh.a
+-rw-r--r-- 1 agent agent  2266406 Dec  4 09:04 /Users/robin/mayer/spikes/libssh-spike/build/prefix/lib/libssl.a
