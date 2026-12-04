@@ -307,6 +307,10 @@ pub fn base_env() -> Vec<(String, String)> {
     vec![
         ("SystemRoot".into(), std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into())),
         ("TERM".into(), "xterm-256color".into()),
+        // Win32-OpenSSH s'arrête (fatal, code 255, AVANT toute journalisation)
+        // sans ProgramData (init_prog_paths) ; avec -F, le ssh_config global
+        // qui s'y trouve n'est de toute façon pas lu.
+        ("ProgramData".into(), std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".into())),
     ]
 }
 
@@ -355,6 +359,18 @@ pub fn spawn(l: Launch) -> Result<Child> {
         }
         None => None,
     };
+    if l.sandbox.appcontainer.is_some() {
+        // CreateProcessW en AppContainer échoue (ERROR_ENVVAR_NOT_FOUND, 203)
+        // si l'environnement fourni n'a pas ces variables : Windows les
+        // redirige vers le dossier du paquet AppContainer.
+        for k in ["USERPROFILE", "LOCALAPPDATA", "TEMP", "TMP"] {
+            if !env.iter().any(|(e, _)| e.eq_ignore_ascii_case(k)) {
+                if let Ok(v) = std::env::var(k) {
+                    env.push((k.into(), v));
+                }
+            }
+        }
+    }
     if let Some(s) = l.socket {
         let raw = s.as_raw_socket() as usize;
         unsafe { SetHandleInformation(raw as HANDLE, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT) };

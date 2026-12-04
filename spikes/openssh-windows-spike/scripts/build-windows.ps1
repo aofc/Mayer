@@ -115,11 +115,20 @@ function Build-OpenSSH {
     Copy-Item -Force "$prefix\lib\libcrypto.lib" "$vi\lib\"
 
     Import-VcVars
+    # Le projet vise le SDK 10.0.22621.0 et l'outillage v143 (VS 2022) ; le
+    # runner peut porter une autre version : on prend celles installées.
+    $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory |
+        Where-Object { Test-Path (Join-Path $_.FullName 'um\windows.h') } | Sort-Object Name | Select-Object -Last 1).Name
+    $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+    $toolsets = Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets" -Directory | Select-Object -ExpandProperty Name | Sort-Object -Unique
+    $ts = if ($toolsets -contains 'v143') { 'v143' } else { ($toolsets | Where-Object { $_ -match '^v\d+$' } | Sort-Object | Select-Object -Last 1) }
+    Log build-openssh.txt "Visual Studio : $vs ; SDK Windows : $sdk ; outillages : $($toolsets -join ',') -> $ts"
     $t0 = Get-Date
     $log = Join-Path $B 'msbuild-ssh.log'
     msbuild (Join-Path $sol 'Win32-OpenSSH.sln') /t:core\ssh /m /nologo /v:minimal `
         /p:Configuration=Release /p:Platform=x64 `
         /p:VcpkgEnabled=false /p:VcpkgEnableManifest=false /p:ZLibName= `
+        /p:WindowsSDKVersion=$sdk /p:WindowsTargetPlatformVersion=$sdk /p:PlatformToolset=$ts `
         "/flp:LogFile=$log;Verbosity=normal" | Tee-Object -Variable out | Select-Object -Last 40
     $rc = $LASTEXITCODE
     Select-String -Path $log -Pattern ' error | warning C4013| warning LNK' | Select-Object -First 60 | ForEach-Object { Log build-openssh.txt $_.Line.Trim() }

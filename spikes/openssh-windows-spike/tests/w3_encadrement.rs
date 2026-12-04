@@ -83,9 +83,7 @@ fn w3_e00_config_effective() {
     let g = String::from_utf8_lossy(&out.stdout).to_lowercase();
     let pipe = s.vault.pipe.to_lowercase();
     for want in [
-        "proxycommand none".to_string(),
-        "permitlocalcommand no".into(),
-        "knownhostscommand none".into(),
+        "permitlocalcommand no".to_string(),
         "escapechar none".into(),
         "clearallforwardings yes".into(),
         "controlmaster false".into(),
@@ -99,7 +97,9 @@ fn w3_e00_config_effective() {
         s.ev(&format!("{want:60} {}", if ok { "OK" } else { "ABSENT" }));
         assert!(ok, "{want} absent de ssh -G :\n{g}\nstderr: {}", String::from_utf8_lossy(&out.stderr));
     }
-    for bad in ["localcommand ", "remotecommand ", "localforward ", "remoteforward ", "dynamicforward ", "setenv "] {
+    // `ssh -G` n'affiche pas les options valant « none » (ProxyCommand,
+    // KnownHostsCommand) : on vérifie leur ABSENCE.
+    for bad in ["proxycommand ", "proxyjump ", "knownhostscommand ", "localcommand ", "remotecommand ", "localforward ", "remoteforward ", "dynamicforward ", "setenv "] {
         assert!(!g.lines().any(|l| l.starts_with(bad)), "{bad} présent");
     }
     std::fs::copy(&cfg, openssh_windows_spike::spike_dir().join("evidence").join("ci").join("ssh_config.exemple")).ok();
