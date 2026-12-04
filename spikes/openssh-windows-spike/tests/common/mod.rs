@@ -69,7 +69,9 @@ pub fn setup(name: &str, ac: bool) -> S {
     let id = Arc::new(Identity::generate().unwrap());
     let srv = server::start(id.raw_public()).unwrap();
     let policy = VaultPolicy { expected_image: Some(ssh_exe()), require_pid: true, ..Default::default() };
-    let vname = format!("mayer-vault-{}-{name}", std::process::id());
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let vname = format!("mayer-vault-{}-{name}-{n}", std::process::id());
     let vault = win::start_vault(&vname, id.clone(), ac.as_ref().map(|a| a.sid_string.as_str()), policy).unwrap();
     let params = Params::new(
         Transport::Direct { ip: "127.0.0.1".into(), port: srv.port },
