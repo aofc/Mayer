@@ -1,5 +1,5 @@
 [workspace]
 resolver = "3"
-members = ["crates/filtre-vt"]
+members = ["crates/*"]
 # Spikes autonomes (leurs propres dépendances et features) et cible de fuzzing.
 exclude = ["spikes/russh-spike", "crates/filtre-vt/fuzz"]
