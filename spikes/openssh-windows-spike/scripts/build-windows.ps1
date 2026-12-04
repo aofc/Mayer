@@ -99,9 +99,15 @@ function Build-OpenSSH {
         (Join-Path $Root 'patches\0005-mayer-win32-appcontainer.patch')
     )
     foreach ($p0 in $patches) {
-        # Le checkout Windows (core.autocrlf) peut avoir mis les patches en CRLF.
-        $p = Join-Path $B ("lf-" + (Split-Path -Leaf $p0))
-        [IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p0) -replace "`r`n", "`n"))
+        # Les patches du spike Linux (texte) ont pu être mis en CRLF par le
+        # checkout Windows (core.autocrlf) : on les remet en LF. Ceux de ce
+        # spike sont stockés octet pour octet (.gitattributes : -text), car
+        # certains fichiers de Win32-OpenSSH sont eux-mêmes en CRLF.
+        $p = $p0
+        if ($p0 -like '*openssh-spike*') {
+            $p = Join-Path $B ("lf-" + (Split-Path -Leaf $p0))
+            [IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p0) -replace "`r`n", "`n"))
+        }
         git -C $src apply --check -v $p 2>&1 | ForEach-Object { Log build-openssh.txt "  $_" }
         if ($LASTEXITCODE -ne 0) { throw "patch $p ne s'applique pas" }
         git -C $src apply $p

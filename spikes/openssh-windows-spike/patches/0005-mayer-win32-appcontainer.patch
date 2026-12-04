@@ -1,3 +1,26 @@
+diff --git a/contrib/win32/win32compat/fileio.c b/contrib/win32/win32compat/fileio.c
+index 313591f..e7fca2a 100644
+--- a/contrib/win32/win32compat/fileio.c
++++ b/contrib/win32/win32compat/fileio.c
+@@ -221,6 +221,18 @@ fileio_pipe(struct w32_io* pio[2], int duplex)
+ 		4096,
+ 		0,
+ 		&sec_attributes);
++	/*
++	 * Mayer : un processus AppContainer ne peut pas creer de tube nomme
++	 * dans l'espace global ; \\.\pipe\LOCAL\ est redirige vers l'espace
++	 * de noms de l'AppContainer.
++	 */
++	if (write_handle == INVALID_HANDLE_VALUE &&
++	    GetLastError() == ERROR_ACCESS_DENIED &&
++	    sprintf_s(pipe_name, PATH_MAX, "\\\\.\\pipe\\LOCAL\\W32PosixPipe.%08x.%08x",
++	    GetCurrentProcessId(), pipe_counter++) != -1)
++		write_handle = CreateNamedPipeA(pipe_name,
++		    (duplex ? PIPE_ACCESS_DUPLEX : PIPE_ACCESS_OUTBOUND) | FILE_FLAG_OVERLAPPED,
++		    PIPE_TYPE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, &sec_attributes);
+ 	if (write_handle == INVALID_HANDLE_VALUE) {
+ 		errno = errno_from_Win32LastError();
+ 		debug3("pipe - CreateNamedPipe() ERROR:%d", errno);
 diff --git a/misc.c b/misc.c
 index 020810e..b6d10fd 100644
 --- a/misc.c

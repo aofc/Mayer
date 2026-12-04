@@ -1,2 +1,2 @@
-# Patches appliqués par git apply sous Windows : jamais de CRLF
-*.patch text eol=lf
+# Patches : octets exacts (certains fichiers de Win32-OpenSSH sont en CRLF).
+*.patch -text

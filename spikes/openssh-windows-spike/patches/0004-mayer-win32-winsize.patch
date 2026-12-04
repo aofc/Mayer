@@ -1,8 +1,8 @@
 diff --git a/contrib/win32/win32compat/misc.c b/contrib/win32/win32compat/misc.c
-index 861ee2d..6f63aac 100644
+index 861ee2d..98599d2 100644
 --- a/contrib/win32/win32compat/misc.c
 +++ b/contrib/win32/win32compat/misc.c
-@@ -480,6 +480,58 @@ daemon(int nochdir, int noclose)
+@@ -480,6 +480,60 @@ daemon(int nochdir, int noclose)
  	return 0;
  }
  
@@ -15,6 +15,7 @@ index 861ee2d..6f63aac 100644
 + * lève SIGWINCH ; ssh envoie alors « window-change » au serveur.
 + */
 +static volatile LONG mayer_ws_cols = 0, mayer_ws_rows = 0;
++extern volatile int mayer_winch_wakeup;
 +void queue_terminal_window_change_event();
 +
 +static DWORD WINAPI
@@ -53,6 +54,7 @@ index 861ee2d..6f63aac 100644
 +		if ((t = CreateThread(NULL, 0, mayer_winsize_thread,
 +		    (LPVOID)(INT_PTR)h, 0, NULL)) != NULL)
 +			CloseHandle(t);
++		mayer_winch_wakeup = 1;
 +	} else if (p != NULL)
 +		debug("mayer: MAYER_SSH_WINSIZE_PIPE inutilisable (%s, type %lu)", p,
 +		    (unsigned long)GetFileType((HANDLE)(INT_PTR)h));
@@ -61,7 +63,7 @@ index 861ee2d..6f63aac 100644
  int
  w32_ioctl(int d, int request, ...)
  {
-@@ -490,6 +542,14 @@ w32_ioctl(int d, int request, ...)
+@@ -490,6 +544,14 @@ w32_ioctl(int d, int request, ...)
  	case TIOCGWINSZ: {
  		struct winsize* wsize = va_arg(valist, struct winsize*);
  		CONSOLE_SCREEN_BUFFER_INFO c_info;
@@ -76,6 +78,35 @@ index 861ee2d..6f63aac 100644
  		if (wsize == NULL || !GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &c_info)) {
  			errno = EINVAL;
  			return -1;
+diff --git a/contrib/win32/win32compat/signal.c b/contrib/win32/win32compat/signal.c
+index 24560ec..2856fa2 100644
+--- a/contrib/win32/win32compat/signal.c
++++ b/contrib/win32/win32compat/signal.c
+@@ -200,6 +200,9 @@ w32_raise(int sig)
+ 	return 0;
+ }
+ 
++/* Mayer : pose par misc.c quand la taille vient du tube du parent */
++volatile int mayer_winch_wakeup = 0;
++
+ /* processes pending signals, return -1 and errno=EINTR if any are processed*/
+ static int
+ sw_process_pending_signals()
+@@ -232,6 +235,14 @@ sw_process_pending_signals()
+ 				/* don't set errno=EINTR on SIGWINCH in order to avoid breaking the sequence of waiting for completion of IO operations. */
+ 				if (exp[i] != W32_SIGALRM && exp[i] != W32_SIGWINCH)
+ 					sig_int = TRUE;
++				/*
++				 * Mayer : un changement de taille venu du parent
++				 * (tube MAYER_SSH_WINSIZE_PIPE) doit reveiller la
++				 * boucle du client, sinon window-change n'est envoye
++				 * qu'a la prochaine activite (frappe, donnees).
++				 */
++				if (exp[i] == W32_SIGWINCH && mayer_winch_wakeup)
++					sig_int = TRUE;
+ 			} else if (exp[i] == W32_SIGCHLD) /*if SIGCHLD is SIG_IGN, reap zombies*/
+ 				sw_cleanup_child_zombies();
+ 
 diff --git a/contrib/win32/win32compat/wmain_common.c b/contrib/win32/win32compat/wmain_common.c
 index 9a5784b..cc4bc57 100644
 --- a/contrib/win32/win32compat/wmain_common.c
