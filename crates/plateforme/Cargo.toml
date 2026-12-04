@@ -1,0 +1,47 @@
+[package]
+name = "plateforme"
+version = "0.1.0"
+edition = "2024"
+description = "Couche d'abstraction desktop de Mayer : traits indépendants de l'OS, implémentations natives et simulées."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+[features]
+# Implémentations simulées de tous les traits (module `simule`), destinées aux
+# tests des autres crates : `plateforme = { path = "../plateforme", features = ["simulation"] }`
+# en dev-dependency. Jamais activée dans un binaire livré.
+simulation = []
+
+[dependencies]
+# Effacement garanti (non optimisable par le compilateur) des secrets en mémoire :
+# `Zeroizing` sur les secrets de 32 octets, les PIN et les tampons verrouillés.
+# Crate RustCrypto, sans dépendance transitive par défaut.
+zeroize = "1.8"
+# Dérivation de `Display`/`Error` pour le type d'erreur explicite, sans coût à
+# l'exécution ; déjà la norme de l'écosystème.
+thiserror = "2"
+
+[target.'cfg(unix)'.dependencies]
+# Appels système POSIX/Linux/macOS : mlock, munlock, madvise, prctl, setrlimit,
+# getsockopt(SO_PEERCRED / LOCAL_PEERPID), getpeereid.
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+# Liaisons officielles Microsoft, limitées aux modules utilisés :
+# VirtualLock/VirtualUnlock (Memory) et GetSystemInfo (SystemInformation).
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+] }
+
+[lints.rust]
+# Interdit partout, autorisé module par module là où un appel système l'exige.
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+# Aucun `unwrap`/`expect` hors tests (voir clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"

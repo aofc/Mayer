@@ -40,6 +40,15 @@ jobs:
           toolchain: stable
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # crates/coffre compile OpenSSL 3.5 LTS depuis les sources (openssl-src).
+      # Sous MSVC, le Configure d'OpenSSL exige un Perl Windows natif : on force
+      # Strawberry Perl (préinstallé), pas le Perl MSYS de Git. Sans NASM,
+      # openssl-src construit en `no-asm` : suffisant pour la CI, mais sans
+      # AES-NI ; les binaires livrés pour Windows devront être construits avec NASM.
+      - name: Perl natif pour OpenSSL (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "OPENSSL_SRC_PERL=C:\Strawberry\perl\bin\perl.exe" >> $env:GITHUB_ENV
       - name: Format
         run: cargo fmt --all --check
       - name: Clippy

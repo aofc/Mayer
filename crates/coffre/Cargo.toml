@@ -1,0 +1,31 @@
+[package]
+name = "coffre"
+version = "0.1.0"
+edition = "2024"
+description = "Cœur cryptographique du coffre de clés de Mayer : verrous multiples, KEK, enveloppe de la DEK, entrées chiffrées."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+# Toutes les primitives viennent d'OpenSSL, confinées au module `primitives`
+# (voir NOTES.md). OpenSSL est compilé depuis les sources et lié statiquement.
+[dependencies]
+openssl = { version = "0.10.82", features = ["vendored"] }
+# Épinglage de la source d'OpenSSL : 3.5.5, branche LTS. Sans lui, la feature
+# `vendored` tirerait la dernière 300.x (3.6, non LTS), et openssl-src 400.x
+# porte OpenSSL 4.0 (non LTS). Ce n'est pas un usage direct : la dépendance ne
+# sert qu'à contraindre la version résolue pour openssl-sys.
+openssl-src = "=300.5.5"
+zeroize = "1.9"
+
+# RustCrypto n'apparaît qu'en dev-dependencies, pour des tests croisés
+# (mêmes sorties qu'OpenSSL sur AES-256-GCM-SIV, HKDF-SHA-512 et Argon2id).
+[dev-dependencies]
+aes-gcm-siv = "0.12.1"
+argon2 = { version = "0.6", default-features = false, features = ["alloc"] }
+hkdf = "0.13"
+proptest = "1.12"
+sha2 = "0.11"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
