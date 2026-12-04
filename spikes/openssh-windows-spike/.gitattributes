@@ -1,0 +1,2 @@
+# Patches appliqués par git apply sous Windows : jamais de CRLF
+*.patch text eol=lf

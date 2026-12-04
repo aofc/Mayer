@@ -96,7 +96,10 @@ function Build-OpenSSH {
         (Join-Path $Root 'patches\0003-mayer-win32-build-openssl35.patch'),
         (Join-Path $Root 'patches\0004-mayer-win32-winsize.patch')
     )
-    foreach ($p in $patches) {
+    foreach ($p0 in $patches) {
+        # Le checkout Windows (core.autocrlf) peut avoir mis les patches en CRLF.
+        $p = Join-Path $B ("lf-" + (Split-Path -Leaf $p0))
+        [IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p0) -replace "`r`n", "`n"))
         git -C $src apply --check -v $p 2>&1 | ForEach-Object { Log build-openssh.txt "  $_" }
         if ($LASTEXITCODE -ne 0) { throw "patch $p ne s'applique pas" }
         git -C $src apply $p
