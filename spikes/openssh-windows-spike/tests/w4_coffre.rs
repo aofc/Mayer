@@ -12,6 +12,9 @@ use openssh_windows_spike::win::{self, Launch, Sandbox};
 fn w4_auth_par_le_coffre() {
     for (label, ac) in [("job + politique", false), ("job + politique + AppContainer", true)] {
         let s = setup(&format!("w4-auth-{ac}"), ac);
+        if ac && skip_appcontainer(&s, label) {
+            continue;
+        }
         let sb = if ac { Sandbox::full(appcontainer()) } else { Sandbox::job() };
         let c = s.launch(sb, &[], &[], None, None);
         let pid = c.pid;
@@ -69,6 +72,9 @@ fn w4_appelant_refuse() {
 #[test]
 fn w4_dacl_du_tube() {
     let s = setup("w4-dacl", true);
+    if skip_appcontainer(&s, "w4-dacl") {
+        return;
+    }
     // Coffre sans le SID de l'AppContainer dans sa DACL.
     let policy = win::VaultPolicy { expected_image: Some(ssh_exe()), require_pid: false, ..Default::default() };
     let v2 = win::start_vault(&format!("mayer-vault-{}-sans-ac", std::process::id()), s.id.clone(), None, policy).unwrap();

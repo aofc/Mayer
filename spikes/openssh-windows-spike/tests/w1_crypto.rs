@@ -30,7 +30,7 @@ fn w1_interop_kex_chiffrements() {
     for (i, (kex, cipher, mac)) in [
         ("mlkem768x25519-sha256", "chacha20-poly1305@openssh.com", "hmac-sha2-256-etm@openssh.com"),
         ("curve25519-sha256", "aes256-gcm@openssh.com", "hmac-sha2-256-etm@openssh.com"),
-        ("ecdh-sha2-nistp256", "aes128-ctr", "hmac-sha2-256-etm@openssh.com"),
+        ("diffie-hellman-group16-sha512", "aes128-ctr", "hmac-sha2-256-etm@openssh.com"),
     ]
     .into_iter()
     .enumerate()

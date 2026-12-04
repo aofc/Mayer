@@ -5,6 +5,7 @@
 #   ../openssh-spike/patches/0002-mayer-transport-fd.patch     (connexion héritée sur fd 3)
 #   patches/0003-mayer-win32-build-openssl35.patch              (config.h.vs : OpenSSL 3.5, pas de PKCS#11 ni zlib)
 #   patches/0004-mayer-win32-winsize.patch                      (taille du terminal sans console)
+#   patches/0005-mayer-win32-appcontainer.patch                 (pas d'ouverture de NUL, refusée en AppContainer)
 #
 # Sources tierces, vérifiées :
 #   - OpenSSL : archive de release GitHub, SHA-256 comparé à la valeur publiée
@@ -94,7 +95,8 @@ function Build-OpenSSH {
         (Join-Path $Root '..\openssh-spike\patches\0001-mayer-openssl-crypto.patch'),
         (Join-Path $Root '..\openssh-spike\patches\0002-mayer-transport-fd.patch'),
         (Join-Path $Root 'patches\0003-mayer-win32-build-openssl35.patch'),
-        (Join-Path $Root 'patches\0004-mayer-win32-winsize.patch')
+        (Join-Path $Root 'patches\0004-mayer-win32-winsize.patch'),
+        (Join-Path $Root 'patches\0005-mayer-win32-appcontainer.patch')
     )
     foreach ($p0 in $patches) {
         # Le checkout Windows (core.autocrlf) peut avoir mis les patches en CRLF.
@@ -120,7 +122,7 @@ function Build-OpenSSH {
     $sdk = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Include" -Directory |
         Where-Object { Test-Path (Join-Path $_.FullName 'um\windows.h') } | Sort-Object Name | Select-Object -Last 1).Name
     $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
-    $toolsets = Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets" -Directory | Select-Object -ExpandProperty Name | Sort-Object -Unique
+    $toolsets = Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets\*" -Directory | Select-Object -ExpandProperty Name | Sort-Object -Unique
     $ts = if ($toolsets -contains 'v143') { 'v143' } else { ($toolsets | Where-Object { $_ -match '^v\d+$' } | Sort-Object | Select-Object -Last 1) }
     Log build-openssh.txt "Visual Studio : $vs ; SDK Windows : $sdk ; outillages : $($toolsets -join ',') -> $ts"
     $t0 = Get-Date

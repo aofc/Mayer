@@ -1,0 +1,22 @@
+diff --git a/misc.c b/misc.c
+index 020810e..b6d10fd 100644
+--- a/misc.c
++++ b/misc.c
+@@ -1671,6 +1671,17 @@ sanitise_stdfd(void)
+ {
+ 	int nullfd, dupfd;
+ 
++#ifdef WINDOWS
++	/*
++	 * Mayer : sous AppContainer, le périphérique NUL est refusé
++	 * (« Couldn't open /dev/null: Permission denied »). On ne l'ouvre que
++	 * s'il manque réellement un descripteur standard.
++	 */
++	if (fcntl(STDIN_FILENO, F_GETFL) != -1 &&
++	    fcntl(STDOUT_FILENO, F_GETFL) != -1 &&
++	    fcntl(STDERR_FILENO, F_GETFL) != -1)
++		return;
++#endif
+ 	if ((nullfd = dupfd = open(_PATH_DEVNULL, O_RDWR)) == -1) {
+ 		fprintf(stderr, "Couldn't open /dev/null: %s\n",
+ 		    strerror(errno));

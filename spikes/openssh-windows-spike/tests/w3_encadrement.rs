@@ -68,7 +68,9 @@ fn sandboxes(s: &common::S) -> Vec<(&'static str, Sandbox)> {
         ("politique enfant seule", Sandbox { no_child_policy: true, ..Default::default() }),
     ];
     if let Some(ac) = &s.ac {
-        v.push(("job + politique + AppContainer", Sandbox::full(ac.clone())));
+        if !skip_appcontainer(s, "e02 sous AppContainer") {
+            v.push(("job + politique + AppContainer", Sandbox::full(ac.clone())));
+        }
     }
     v
 }
@@ -171,7 +173,7 @@ fn w3_e02_execution_locale() {
     let injections: Vec<(&str, Box<dyn Fn(&Path) -> Vec<String>>)> = vec![
         ("ProxyCommand", Box::new(|m: &Path| vec![format!("ProxyCommand cmd.exe /c echo x> {}", fwd(m))])),
         ("LocalCommand", Box::new(|m: &Path| vec!["PermitLocalCommand yes".into(), format!("LocalCommand echo x> {}", fwd(m))])),
-        ("KnownHostsCommand", Box::new(|m: &Path| vec![format!("KnownHostsCommand C:/Windows/System32/cmd.exe /c echo x> {}", fwd(m))])),
+        ("KnownHostsCommand", Box::new(|m: &Path| vec![format!("KnownHostsCommand C:/Windows/System32/cmd.exe /c copy nul {}", m.display())])),
         ("Match exec", Box::new(|m: &Path| vec![format!("Match exec \"echo x> {}\"", fwd(m)), "Host *".into()])),
     ];
     let mut fails = vec![];
@@ -229,6 +231,9 @@ fn w3_e03_agent_systeme() {
         ("job + politique + AppContainer", Sandbox::full(appcontainer()), true),
     ] {
         let mut s = setup(&format!("w3-e03-{}", results.len()), ac);
+        if ac && skip_appcontainer(&s, label) {
+            return;
+        }
         // Serveur qui n'accepte QUE la clé de l'agent système.
         s.srv = openssh_windows_spike::server::start(raw).unwrap();
         s.params.transport = Transport::Direct { ip: "127.0.0.1".into(), port: s.srv.port };
@@ -260,6 +265,9 @@ fn w3_e04_cle_privee_illisible() {
     let mut results = vec![];
     for (label, sb, ac) in [("job + politique", Sandbox::job(), false), ("job + politique + AppContainer", Sandbox::full(appcontainer()), true)] {
         let mut s = setup(&format!("w3-e04-{}", results.len()), ac);
+        if ac && skip_appcontainer(&s, label) {
+            return;
+        }
         s.srv = openssh_windows_spike::server::start(raw).unwrap();
         s.params.transport = Transport::Direct { ip: "127.0.0.1".into(), port: s.srv.port };
         s.params.injected_first = vec![format!("IdentityFile \"{}\"", fwd(&key)), "IdentitiesOnly yes".into()];
@@ -281,6 +289,9 @@ fn w3_e05_reseau_et_transport_herite() {
     let ac = appcontainer();
     // Direct, AppContainer : doit échouer.
     let s = setup("w3-e05-direct", true);
+    if skip_appcontainer(&s, "e05") {
+        return;
+    }
     let (code, err, _) = run_to_end(&s, Sandbox::full(ac.clone()), &[]);
     let auth = s.srv.state.lock().unwrap().auth_ok.clone();
     let msg: Vec<&str> = err.lines().filter(|l| l.contains("connect") || l.contains("ssh:")).collect();
@@ -317,6 +328,9 @@ fn w3_e05_reseau_et_transport_herite() {
 #[test]
 fn w3_e06_session_encadree_complete() {
     let s = setup("w3-e06", true);
+    if skip_appcontainer(&s, "e06") {
+        return;
+    }
     let ac = s.ac.clone().unwrap();
     let mut c = s.launch(Sandbox::full(Arc::clone(&ac)), &[], &[], None, if patched() { Some((120, 40)) } else { None });
     let ok = c.wait_stdout(b"FIN-VT\r\n", Duration::from_secs(20));

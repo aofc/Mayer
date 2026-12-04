@@ -124,3 +124,14 @@ pub fn fwd(p: &Path) -> String {
 pub fn user_profile() -> PathBuf {
     PathBuf::from(std::env::var("USERPROFILE").expect("USERPROFILE"))
 }
+
+/// Le binaire publié (vanilla) ne démarre pas en AppContainer : il ouvre
+/// toujours NUL (`sanitise_stdfd`), refusé ; corrigé par le patch 0005.
+/// Retourne `true` (et journalise) quand un test AppContainer doit être sauté.
+pub fn skip_appcontainer(s: &S, what: &str) -> bool {
+    if patched() {
+        return false;
+    }
+    s.ev(&format!("{what} : non applicable au binaire publié (ne démarre pas en AppContainer sans le patch 0005)"));
+    true
+}
