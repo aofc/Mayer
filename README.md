@@ -24,7 +24,7 @@ cd spikes/russh-spike && scripts/run-all.sh # spike russh, nécessite Docker
 
 ## Auteur et droit d'auteur
 
-© 2026 aofc. Programmé par aofc ; outil de codage : Claude (Anthropic). L'auteur et titulaire du droit d'auteur est aofc.
+© 2026 aofc. Conçu et programmé par aofc avec Claude. L'auteur et titulaire du droit d'auteur est aofc.
 
 Chaque commit porte la mention `Coded-with: Claude`, ajoutée par le hook `.githooks/commit-msg` (activer avec `git config core.hooksPath .githooks`).
 
