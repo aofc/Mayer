@@ -1,5 +1,5 @@
 #!/bin/sh
-# Ajoute la mention « Coded-by: Claude » à chaque commit si elle manque.
+# Ajoute la mention « Coded-with: Claude » (outil de codage) à chaque commit si elle manque.
 # Activé par : git config core.hooksPath .githooks
 git interpret-trailers --in-place --if-exists doNothing \
-  --trailer "Coded-by: Claude" "$1"
+  --trailer "Coded-with: Claude" "$1"

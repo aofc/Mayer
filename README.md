@@ -2,7 +2,7 @@
 
 **Mayer, le meilleur client SSH du monde.**
 
-*Coded by Claude.*
+*Coded with Claude.*
 
 Client SSH à code ouvert, desktop d'abord (macOS, puis Windows et Linux), où aucune clé ne fuit et où l'on ne se fait jamais enfermer dehors.
 
@@ -24,8 +24,8 @@ cd spikes/russh-spike && scripts/run-all.sh # spike russh, nécessite Docker
 
 ## Auteur et droit d'auteur
 
-© 2026 aofc. Coded by Claude (Anthropic), avec aofc.
+© 2026 aofc. Programmé par aofc ; outil de codage : Claude (Anthropic). L'auteur et titulaire du droit d'auteur est aofc.
 
-Chaque commit porte la mention `Coded-by: Claude`, ajoutée par le hook `.githooks/commit-msg` (activer avec `git config core.hooksPath .githooks`).
+Chaque commit porte la mention `Coded-with: Claude`, ajoutée par le hook `.githooks/commit-msg` (activer avec `git config core.hooksPath .githooks`).
 
 Aucune licence n'est encore accordée : tant qu'elle n'est pas choisie, tous les droits sont réservés.
