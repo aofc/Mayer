@@ -125,6 +125,11 @@ function Build-OpenSSH {
     $toolsets = Get-ChildItem "$vs\MSBuild\Microsoft\VC\*\Platforms\x64\PlatformToolsets\*" -Directory | Select-Object -ExpandProperty Name | Sort-Object -Unique
     $ts = if ($toolsets -contains 'v143') { 'v143' } else { ($toolsets | Where-Object { $_ -match '^v\d+$' } | Sort-Object | Select-Object -Last 1) }
     Log build-openssh.txt "Visual Studio : $vs ; SDK Windows : $sdk ; outillages : $($toolsets -join ',') -> $ts"
+    # Certains projets (openbsd_compat…) n'ont pas le dossier vcpkg dans leurs
+    # chemins d'inclusion : ils comptent sur l'intégration vcpkg. cl.exe et
+    # link.exe lisent aussi les variables CL et LINK.
+    $env:CL = "/I`"$vi\include`""
+    $env:LINK = "/LIBPATH:`"$vi\lib`""
     $t0 = Get-Date
     $log = Join-Path $B 'msbuild-ssh.log'
     msbuild (Join-Path $sol 'Win32-OpenSSH.sln') /t:core\ssh /m /nologo /v:minimal `
