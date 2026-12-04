@@ -70,7 +70,8 @@ fn w2_entree_octet_pour_octet() {
 /// - notre build (patch 0004) : taille initiale + tube de redimensionnement.
 #[test]
 fn w2_taille_et_redimensionnement() {
-    let s = setup("w2-taille", false);
+    let mut s = setup("w2-taille", false);
+    s.params.log_level = "DEBUG";
     let mut c = s.launch(Sandbox::job(), &[], &[], None, if patched() { Some((100, 30)) } else { None });
     assert!(c.wait_stdout(b"FIN-VT\r\n", Duration::from_secs(20)), "{}", c.stderr());
     let pty = s.srv.state.lock().unwrap().pty.clone();
@@ -78,7 +79,10 @@ fn w2_taille_et_redimensionnement() {
     if patched() {
         assert_eq!(pty.as_ref().map(|p| (p.1, p.2)), Some((100, 30)));
         c.resize(132, 43).unwrap();
-        assert!(s.srv.wait(Duration::from_secs(5), |st| st.winch.contains(&(132, 43))), "{:?}", s.srv.log());
+        let ok = s.srv.wait(Duration::from_secs(5), |st| st.winch.contains(&(132, 43)));
+        let dbg: Vec<String> = c.stderr().lines().filter(|l| l.contains("mayer") || l.contains("window") || l.contains("signal")).map(String::from).collect();
+        s.ev(&format!("journal ssh (taille) : {dbg:?}"));
+        assert!(ok, "{:?}\n{}", s.srv.log(), c.stderr());
         c.resize(80, 24).unwrap();
         assert!(s.srv.wait(Duration::from_secs(5), |st| st.winch.contains(&(80, 24))), "{:?}", s.srv.log());
     } else {

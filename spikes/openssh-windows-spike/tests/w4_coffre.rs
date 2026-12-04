@@ -11,12 +11,13 @@ use openssh_windows_spike::win::{self, Launch, Sandbox};
 #[test]
 fn w4_auth_par_le_coffre() {
     for (label, ac) in [("job + politique", false), ("job + politique + AppContainer", true)] {
-        let s = setup(&format!("w4-auth-{ac}"), ac);
+        let mut s = setup(&format!("w4-auth-{ac}"), ac);
         if ac && skip_appcontainer(&s, label) {
             continue;
         }
+        let tcp = s.transport_for(ac);
         let sb = if ac { Sandbox::full(appcontainer()) } else { Sandbox::job() };
-        let c = s.launch(sb, &[], &[], None, None);
+        let c = s.launch(sb, &[], &[], tcp.as_ref(), None);
         let pid = c.pid;
         let (code, _out, err) = s.session(c, b"");
         let auth = s.srv.state.lock().unwrap().auth_ok.clone();
@@ -80,7 +81,8 @@ fn w4_dacl_du_tube() {
     let v2 = win::start_vault(&format!("mayer-vault-{}-sans-ac", std::process::id()), s.id.clone(), None, policy).unwrap();
     let mut s = s;
     s.params.agent = v2.pipe.clone();
-    let c = s.launch(Sandbox::full(appcontainer()), &[], &[], None, None);
+    let tcp = s.inherit();
+    let c = s.launch(Sandbox::full(appcontainer()), &[], &[], Some(&tcp), None);
     let (code, _out, err) = s.session(c, b"");
     let auth = s.srv.state.lock().unwrap().auth_ok.clone();
     let msg: Vec<&str> = err.lines().filter(|l| l.contains("agent") || l.contains("denied")).collect();

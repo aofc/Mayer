@@ -1,8 +1,8 @@
 diff --git a/contrib/win32/win32compat/misc.c b/contrib/win32/win32compat/misc.c
-index 861ee2d..3a4a1ef 100644
+index 861ee2d..6f63aac 100644
 --- a/contrib/win32/win32compat/misc.c
 +++ b/contrib/win32/win32compat/misc.c
-@@ -480,6 +480,55 @@ daemon(int nochdir, int noclose)
+@@ -480,6 +480,58 @@ daemon(int nochdir, int noclose)
  	return 0;
  }
  
@@ -29,6 +29,7 @@ index 861ee2d..3a4a1ef 100644
 +				return 0;
 +		InterlockedExchange(&mayer_ws_cols, rec[0] | (rec[1] << 8));
 +		InterlockedExchange(&mayer_ws_rows, rec[2] | (rec[3] << 8));
++		debug("mayer: nouvelle taille %ldx%ld", mayer_ws_cols, mayer_ws_rows);
 +		queue_terminal_window_change_event();
 +	}
 +}
@@ -52,13 +53,15 @@ index 861ee2d..3a4a1ef 100644
 +		if ((t = CreateThread(NULL, 0, mayer_winsize_thread,
 +		    (LPVOID)(INT_PTR)h, 0, NULL)) != NULL)
 +			CloseHandle(t);
-+	}
++	} else if (p != NULL)
++		debug("mayer: MAYER_SSH_WINSIZE_PIPE inutilisable (%s, type %lu)", p,
++		    (unsigned long)GetFileType((HANDLE)(INT_PTR)h));
 +}
 +
  int
  w32_ioctl(int d, int request, ...)
  {
-@@ -490,6 +539,14 @@ w32_ioctl(int d, int request, ...)
+@@ -490,6 +542,14 @@ w32_ioctl(int d, int request, ...)
  	case TIOCGWINSZ: {
  		struct winsize* wsize = va_arg(valist, struct winsize*);
  		CONSOLE_SCREEN_BUFFER_INFO c_info;

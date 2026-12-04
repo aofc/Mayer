@@ -137,3 +137,20 @@ pub fn skip_appcontainer(s: &S, what: &str) -> bool {
     s.ev(&format!("{what} : non applicable au binaire publié (ne démarre pas en AppContainer sans le patch 0005)"));
     true
 }
+
+impl S {
+    /// Transport hérité (fd 3) : Mayer ouvre la connexion TCP. Obligatoire
+    /// en AppContainer sans capacité réseau (ssh ne peut rien ouvrir).
+    pub fn inherit(&mut self) -> std::net::TcpStream {
+        self.params.transport = Transport::InheritedFd3;
+        std::net::TcpStream::connect(("127.0.0.1", self.srv.port)).unwrap()
+    }
+    /// En AppContainer (binaire patché) : transport hérité ; sinon direct.
+    pub fn transport_for(&mut self, ac: bool) -> Option<std::net::TcpStream> {
+        if ac && patched() {
+            Some(self.inherit())
+        } else {
+            None
+        }
+    }
+}

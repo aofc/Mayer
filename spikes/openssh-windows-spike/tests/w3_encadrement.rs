@@ -24,14 +24,18 @@ fn hostile_env() -> Vec<(&'static str, String)> {
     ]
 }
 
-fn launch_with(s: &common::S, sb: Sandbox, remote: &[&str]) -> openssh_windows_spike::win::Child {
+fn launch_with(s: &common::S, sb: Sandbox, remote: &[&str], tcp: Option<&std::net::TcpStream>) -> openssh_windows_spike::win::Child {
     let env = hostile_env();
     let e: Vec<(&str, &str)> = env.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    s.launch(sb, remote, &e, None, None)
+    s.launch(sb, remote, &e, tcp, None)
 }
 
 fn run_to_end(s: &common::S, sb: Sandbox, remote: &[&str]) -> (Option<u32>, String, Vec<String>) {
-    let mut c = launch_with(s, sb, remote);
+    run_to_end_tcp(s, sb, remote, None)
+}
+
+fn run_to_end_tcp(s: &common::S, sb: Sandbox, remote: &[&str], tcp: Option<&std::net::TcpStream>) -> (Option<u32>, String, Vec<String>) {
+    let mut c = launch_with(s, sb, remote, tcp);
     let pid = c.pid;
     // Laisser le temps aux exécutions éventuelles (Match exec, ProxyCommand…).
     let kids = {
@@ -184,8 +188,9 @@ fn w3_e02_execution_locale() {
         for (i, (what, inj)) in injections.iter().enumerate() {
             let m = s.d.join(format!("m-{}-{i}", bname.replace(' ', "_").replace('+', "")));
             let mut s2 = setup(&format!("w3-e02-{i}"), true);
+            let tcp = s2.transport_for(sb.appcontainer.is_some());
             s2.params.injected_first = inj(&m);
-            let (code, err, kids) = run_to_end(&s2, sb.clone(), &[]);
+            let (code, err, kids) = run_to_end_tcp(&s2, sb.clone(), &[], tcp.as_ref());
             // Exécuté = le marqueur existe OU un processus enfant a été créé
             // (la création de processus est la porte ; le marqueur peut
             // manquer pour une raison de syntaxe de la commande).
@@ -240,8 +245,9 @@ fn w3_e03_agent_systeme() {
         // Serveur qui n'accepte QUE la clé de l'agent système.
         s.srv = openssh_windows_spike::server::start(raw).unwrap();
         s.params.transport = Transport::Direct { ip: "127.0.0.1".into(), port: s.srv.port };
+        let tcp = s.transport_for(ac);
         s.params.injected_first = vec![r#"IdentityAgent "\\\\.\\pipe\\openssh-ssh-agent""#.into()];
-        let (code, err, _) = run_to_end(&s, sb, &[]);
+        let (code, err, _) = run_to_end_tcp(&s, sb, &[], tcp.as_ref());
         let auth = s.srv.state.lock().unwrap().auth_ok.clone();
         let msg: Vec<&str> = err.lines().filter(|l| l.contains("agent") || l.contains("denied") || l.contains("Authenticated")).collect();
         s.ev(&format!("[{label}] agent système utilisé={} code={code:?} messages={msg:?}", auth.is_some()));
@@ -273,8 +279,9 @@ fn w3_e04_cle_privee_illisible() {
         }
         s.srv = openssh_windows_spike::server::start(raw).unwrap();
         s.params.transport = Transport::Direct { ip: "127.0.0.1".into(), port: s.srv.port };
+        let tcp = s.transport_for(ac);
         s.params.injected_first = vec![format!("IdentityFile \"{}\"", fwd(&key)), "IdentitiesOnly yes".into()];
-        let (code, err, _) = run_to_end(&s, sb, &[]);
+        let (code, err, _) = run_to_end_tcp(&s, sb, &[], tcp.as_ref());
         let auth = s.srv.state.lock().unwrap().auth_ok.clone();
         let msg: Vec<&str> = err.lines().filter(|l| l.contains("key") || l.contains("denied") || l.contains("Authenticated")).collect();
         s.ev(&format!("[{label}] clé privée utilisée={} code={code:?} messages={msg:?}", auth.is_some()));
@@ -308,6 +315,7 @@ fn w3_e05_reseau_et_transport_herite() {
     for (label, sb) in [("job + politique", Sandbox::job()), ("job + politique + AppContainer", Sandbox::full(ac.clone()))] {
         let mut s = setup(&format!("w3-e05-herite-{}", label.len()), true);
         s.params.transport = Transport::InheritedFd3;
+        s.params.log_level = "DEBUG2";
         let tcp = std::net::TcpStream::connect(("127.0.0.1", s.srv.port)).unwrap();
         let c = s.launch(sb, &[], &[], Some(&tcp), None);
         let (code, out, err) = s.session(c, b"via-fd3");
@@ -321,6 +329,7 @@ fn w3_e05_reseau_et_transport_herite() {
             String::from_utf8_lossy(&rcv[..rcv.len().min(7)]),
             err.trim().replace('\n', " | ")
         ));
+        s.ev(&format!("  serveur : {:?}", s.srv.log()));
         assert_eq!(auth.as_deref(), Some("spike"), "{err}");
         assert_eq!(code, Some(0));
     }
@@ -335,7 +344,9 @@ fn w3_e06_session_encadree_complete() {
         return;
     }
     let ac = s.ac.clone().unwrap();
-    let mut c = s.launch(Sandbox::full(Arc::clone(&ac)), &[], &[], None, if patched() { Some((120, 40)) } else { None });
+    let mut s = s;
+    let tcp = s.inherit();
+    let mut c = s.launch(Sandbox::full(Arc::clone(&ac)), &[], &[], Some(&tcp), if patched() { Some((120, 40)) } else { None });
     let ok = c.wait_stdout(b"FIN-VT\r\n", Duration::from_secs(20));
     let kids = children_of(c.pid);
     let acct = c.job_accounting();

@@ -138,7 +138,7 @@ function Build-OpenSSH {
     msbuild (Join-Path $sol 'Win32-OpenSSH.sln') /t:core\ssh /m /nologo /v:minimal `
         /p:Configuration=Release /p:Platform=x64 `
         /p:VcpkgEnabled=false /p:VcpkgEnableManifest=false /p:ZLibName= `
-        /p:WindowsSDKVersion=$sdk /p:WindowsTargetPlatformVersion=$sdk /p:PlatformToolset=$ts /p:SpectreMitigation=false `
+        /p:WindowsSDKVersion=$sdk /p:WindowsTargetPlatformVersion=$sdk /p:PlatformToolset=$ts /p:SpectreMitigation=false /p:WholeProgramOptimization=false `
         "/flp:LogFile=$log;Verbosity=normal" | Tee-Object -Variable out | Select-Object -Last 40
     $rc = $LASTEXITCODE
     Select-String -Path $log -Pattern ' error | warning C4013| warning LNK' | Select-Object -First 60 | ForEach-Object { Log build-openssh.txt $_.Line.Trim() }
