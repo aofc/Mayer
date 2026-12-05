@@ -1,0 +1,30 @@
+[package]
+name = "profils"
+version = "0.1.0"
+edition = "2024"
+description = "Profils de connexion de Mayer : modèle validé, sérialisation versionnée stricte, import en lecture seule d'un ssh_config OpenSSH."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+# Indépendante du moteur SSH et de toute crypto (voir NOTES.md).
+[dependencies]
+# Dérivation de la (dé)sérialisation, avec `deny_unknown_fields` partout.
+serde = { version = "=1.0.229", features = ["derive"] }
+# Format du carnet de profils : JSON strict (voir NOTES.md, « Format »).
+serde_json = "=1.0.154"
+
+[dev-dependencies]
+# Propriétés : jamais de panique du parseur, aller-retour de la sérialisation.
+proptest = "=1.12.0"
+# Test croisé seulement : une référence d'identité valide ici est acceptée
+# par les types du coffre (`IdEntree`, `NomGroupe`).
+coffre = { path = "../coffre" }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+# Aucun `unwrap`/`expect` hors tests (voir clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
