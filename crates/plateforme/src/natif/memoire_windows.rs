@@ -1,11 +1,18 @@
-//! Protection mémoire Windows : VirtualLock. Compilé en CI, non testé dans
-//! le bac à sable de développement (Linux).
+//! Protection mémoire Windows : VirtualLock ; contre les vidages,
+//! SetErrorMode(SEM_NOGPFAULTERRORBOX) et WerAddExcludedApplication.
+//! Compilé en CI Windows, jamais exécuté dans le bac à sable de
+//! développement (Linux).
 
 // Appels Win32 sans équivalent sûr dans la bibliothèque standard.
 #![allow(unsafe_code)]
 
 use std::mem::MaybeUninit;
+use std::os::windows::ffi::OsStrExt;
 
+use windows_sys::Win32::System::Diagnostics::Debug::{
+    GetErrorMode, SEM_NOGPFAULTERRORBOX, SetErrorMode,
+};
+use windows_sys::Win32::System::ErrorReporting::WerAddExcludedApplication;
 use windows_sys::Win32::System::Memory::{VirtualLock, VirtualUnlock};
 use windows_sys::Win32::System::SystemInformation::{GetSystemInfo, SYSTEM_INFO};
 
@@ -68,14 +75,57 @@ impl ProtectionMemoire for ProtectionMemoireNative {
         Ok(())
     }
 
+    /// Deux mesures, rapportées séparément dans [`MesuresVidage`] (un champ
+    /// à `false` signale une mesure qui a échoué ; `Err` seulement si aucune
+    /// n'a pu être appliquée) :
+    /// - `vidage_noyau_desactive` : SetErrorMode(SEM_NOGPFAULTERRORBOX), lu
+    ///   en retour par GetErrorMode : en cas de plantage, le système
+    ///   n'invoque pas le rapport d'erreurs (WER), donc pas de minidump WER ;
+    /// - `exclusion_rapport_erreurs` : WerAddExcludedApplication(exécutable
+    ///   courant, utilisateur courant seulement). Attention : écrit dans
+    ///   `HKCU\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications`
+    ///   et PERSISTE après la fin du processus (idempotent).
+    ///
+    /// `non_tracable` reste `false` : un autre processus du même utilisateur
+    /// peut toujours ouvrir le nôtre (PROCESS_VM_READ) et le vider
+    /// (MiniDumpWriteDump) ; cela relève de l'isolation (jeton restreint,
+    /// AppContainer), pas de cette fonction.
     fn interdire_vidages(&self) -> Result<MesuresVidage, Erreur> {
-        // TODO : WerAddExcludedApplication écrit dans le registre de façon
-        // persistante ; le choix (installation ou exécution) reste à faire.
-        Err(Erreur::non_implemente(
-            "ProtectionMemoire::interdire_vidages",
-            "exclusion WER (WerAddExcludedApplication) et refus des minidumps",
-        ))
+        // SÉCURITÉ : GetErrorMode et SetErrorMode ne prennent et ne rendent
+        // que des entiers ; on ajoute un drapeau au mode existant.
+        let vidage_noyau_desactive = unsafe {
+            SetErrorMode(GetErrorMode() | SEM_NOGPFAULTERRORBOX);
+            GetErrorMode() & SEM_NOGPFAULTERRORBOX != 0
+        };
+        let exclusion_rapport_erreurs = exclure_du_rapport_d_erreurs();
+        if !vidage_noyau_desactive && !exclusion_rapport_erreurs {
+            return Err(Erreur::Indisponible(
+                "aucune mesure anti-vidage n'a pu être appliquée".into(),
+            ));
+        }
+        Ok(MesuresVidage {
+            vidage_noyau_desactive,
+            non_tracable: false,
+            exclusion_rapport_erreurs,
+        })
     }
+}
+
+/// WerAddExcludedApplication pour l'exécutable courant, utilisateur courant
+/// seulement (pas de droits d'administration requis). Vrai si appliqué.
+fn exclure_du_rapport_d_erreurs() -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let mut chemin: Vec<u16> = exe.as_os_str().encode_wide().collect();
+    if chemin.contains(&0) {
+        return false;
+    }
+    chemin.push(0);
+    // SÉCURITÉ : chaîne UTF-16 terminée par un nul, sans nul interne, lue
+    // pendant l'appel seulement ; bAllUsers = FALSE (HKCU).
+    let hr = unsafe { WerAddExcludedApplication(chemin.as_ptr(), 0) };
+    hr >= 0
 }
 
 /// Exécuté par la CI Windows seulement (non testable dans le bac à sable Linux).
@@ -91,6 +141,16 @@ mod tests {
         let mut t = TamponVerrouille::nouveau(&p, 100).unwrap();
         t.exposer_mut()[99] = 1;
         assert_eq!(t.exposer()[99], 1);
-        assert!(p.interdire_vidages().unwrap_err().est_non_implemente());
+    }
+
+    #[test]
+    fn vidages_interdits() {
+        let p = ProtectionMemoireNative::nouvelle().unwrap();
+        let m = p.interdire_vidages().unwrap();
+        assert!(m.vidage_noyau_desactive);
+        assert!(m.exclusion_rapport_erreurs);
+        assert!(!m.non_tracable);
+        // SÉCURITÉ : GetErrorMode sans argument.
+        assert_ne!(unsafe { GetErrorMode() } & SEM_NOGPFAULTERRORBOX, 0);
     }
 }
