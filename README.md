@@ -13,6 +13,7 @@ Développement précoce (jalon M1 : levée des risques). Rien n'est encore utili
 | Dossier | Contenu |
 |---|---|
 | `crates/filtre-vt` | Filtre en liste blanche du flux terminal reçu du serveur, avant tout rendu |
+| `crates/flux-terminal` | Conduit moteur SSH ↔ interface : filtrage, trames, contre-pression, entrée protégée |
 | `spikes/russh-spike` | Spike M1 : ce que russh supporte réellement (voir `RAPPORT.md`) |
 
 ## Construire
