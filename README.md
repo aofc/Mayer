@@ -12,9 +12,17 @@ Développement précoce (jalon M1 : levée des risques). Rien n'est encore utili
 
 | Dossier | Contenu |
 |---|---|
+| `app/` | Application desktop Tauri 2 (squelette : xterm.js, session de démonstration, WebView verrouillé ; voir `NOTES.md`) |
 | `crates/filtre-vt` | Filtre en liste blanche du flux terminal reçu du serveur, avant tout rendu |
 | `crates/flux-terminal` | Conduit moteur SSH ↔ interface : filtrage, trames, contre-pression, entrée protégée |
+| `crates/coffre` | Coffre chiffré des secrets (OpenSSL 3.5 LTS), verrous multiples, rotation |
+| `crates/shamir` | Partage de secret de Shamir sur GF(2^8), pour la récupération du coffre |
+| `crates/plateforme` | Services de l'OS : mémoire protégée, IPC, identité de l'appelant, isolation (Linux) |
+| `crates/profils` | Profils de connexion et import en lecture seule d'un `ssh_config` |
+| `crates/hotes-connus` | `known_hosts` d'OpenSSH : lecture, écriture atomique, décision de confiance |
 | `spikes/russh-spike` | Spike M1 : ce que russh supporte réellement (voir `RAPPORT.md`) |
+| `spikes/libssh-spike` | Spike M1 : libssh 0.12 sur OpenSSL 3.5 (voir `RAPPORT.md`) |
+| `spikes/openssh-spike` | Spike M1 : le client OpenSSH comme moteur encadré (voir `RAPPORT.md`) |
 
 ## Construire
 
