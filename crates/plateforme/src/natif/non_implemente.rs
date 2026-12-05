@@ -2,16 +2,19 @@
 //! [`Erreur::NonImplemente`] avec le mécanisme prévu pour l'OS courant :
 //! jamais de faux succès.
 
+#[cfg(not(target_os = "linux"))]
 use std::ffi::OsString;
 use std::path::Path;
 
 use crate::{
-    BacASableBuild, CapacitesIsolation, CapacitesTrousseau, CommandeBac, Connexion,
-    DemandeCreation, Ecouteur, Erreur, EtatSignature, Etiquette, ExigenceSignature, IdToken,
-    Identifiant, InfoToken, Isolation, NomPoint, PolitiqueScellement, ProcessusIsole,
-    ProfilIsolation, RapportIsolation, ResultatBac, Scelle, Secret32, SignatureLocale, SignatureSk,
-    TokenFido2, TransportIpc, Trousseau, Verification,
+    BacASableBuild, CapacitesTrousseau, CommandeBac, Connexion, DemandeCreation, Ecouteur, Erreur,
+    EtatSignature, Etiquette, ExigenceSignature, IdToken, Identifiant, InfoToken, NomPoint,
+    PolitiqueScellement, ResultatBac, Scelle, Secret32, SignatureLocale, SignatureSk, TokenFido2,
+    TransportIpc, Trousseau, Verification,
 };
+// Linux : isolation réelle dans `isolation_linux`.
+#[cfg(not(target_os = "linux"))]
+use crate::{CapacitesIsolation, Isolation, ProcessusIsole, ProfilIsolation, RapportIsolation};
 
 /// Mécanismes prévus, par OS.
 #[cfg(target_os = "macos")]
@@ -38,7 +41,7 @@ mod pistes {
 mod pistes {
     pub const TROUSSEAU: &str = "Secret Service, sinon TPM2 (PolicyAuthorize), sinon systemd-creds";
     pub const FIDO2: &str = "libfido2 (hidraw + règles udev)";
-    pub const ISOLATION: &str = "seccomp + Landlock + espaces de noms";
+    // ISOLATION : implémentée (isolation_linux).
     pub const IPC: &str = "socket Unix dans $XDG_RUNTIME_DIR (0700)";
     pub const SIGNATURE: &str = "fs-verity (signature intégrée) ou IMA";
     pub const BAC_A_SABLE: &str = "bubblewrap";
@@ -78,6 +81,7 @@ struct_native!(
     /// Accès FIDO2 natif (non implémenté).
     TokenFido2Natif
 );
+#[cfg(not(target_os = "linux"))]
 struct_native!(
     /// Isolation native (non implémentée).
     IsolationNative
@@ -172,6 +176,7 @@ impl TokenFido2 for TokenFido2Natif {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 impl Isolation for IsolationNative {
     fn capacites(&self) -> Result<CapacitesIsolation, Erreur> {
         Err(Erreur::non_implemente(
@@ -268,13 +273,16 @@ mod tests {
         let f = TokenFido2Natif::nouveau();
         assert!(f.lister().unwrap_err().est_non_implemente());
 
-        let i = IsolationNative::nouveau();
-        let p = ProfilIsolation::default();
-        assert!(i.capacites().unwrap_err().est_non_implemente());
-        let r = i.restreindre_processus_courant(&p);
-        assert!(r.unwrap_err().est_non_implemente());
-        let r = i.lancer_isole(Path::new("/bin/true"), &[], &p);
-        assert!(r.unwrap_err().est_non_implemente());
+        #[cfg(not(target_os = "linux"))]
+        {
+            let i = IsolationNative::nouveau();
+            let p = ProfilIsolation::default();
+            assert!(i.capacites().unwrap_err().est_non_implemente());
+            let r = i.restreindre_processus_courant(&p);
+            assert!(r.unwrap_err().est_non_implemente());
+            let r = i.lancer_isole(Path::new("/bin/true"), &[], &p);
+            assert!(r.unwrap_err().est_non_implemente());
+        }
 
         let ipc = TransportIpcNatif::nouveau();
         let n = NomPoint::nouveau("coffre").unwrap();
