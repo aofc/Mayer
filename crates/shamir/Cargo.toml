@@ -1,0 +1,30 @@
+[package]
+name = "shamir"
+version = "0.1.0"
+edition = "2024"
+description = "Partage de secret de Shamir sur GF(2^8) pour le coffre de Mayer : seuil k parmi n, multiplication en temps constant, parts au format versionné strict."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+# Dépendances justifiées une à une dans NOTES.md. Versions exactes épinglées.
+[dependencies]
+# Aléa : `RAND_priv_bytes` (coefficients secrets) et `RAND_bytes` (identifiant
+# public du partage). Même crate et même OpenSSL vendu que `coffre`.
+openssl = { version = "=0.10.82", features = ["vendored"] }
+# Épinglage de la source d'OpenSSL sur la 3.5.5 LTS, comme `coffre` : ne sert
+# qu'à contraindre la version résolue pour openssl-sys.
+openssl-src = "=300.5.5"
+# Effacement des secrets, coefficients et parts (`Zeroizing`).
+zeroize = "=1.9.2"
+
+[dev-dependencies]
+proptest = "=1.12.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+# Aucun `unwrap`/`expect` hors tests (voir clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
