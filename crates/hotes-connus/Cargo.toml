@@ -1,0 +1,27 @@
+[package]
+name = "hotes-connus"
+version = "0.1.0"
+edition = "2024"
+description = "Lecture, écriture et décision de confiance sur le format OpenSSH known_hosts, indépendamment du moteur SSH."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+# Justification de chaque dépendance : voir NOTES.md.
+[dependencies]
+# SHA-256 (empreintes), HMAC-SHA1 (noms hachés |1|, imposé par le format),
+# aléa (sels des noms hachés). Confiné au module `primitives`.
+openssl = { version = "=0.10.82", features = ["vendored"] }
+# Épinglage d'OpenSSL 3.5.5 (LTS), comme la crate coffre.
+openssl-src = "=300.5.5"
+
+[dev-dependencies]
+proptest = "=1.12.0"
+tempfile = "=3.27.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
