@@ -11,6 +11,8 @@ use proptest::prelude::*;
 
 use crate::*;
 
+mod rotation;
+
 const ARGON2_TEST: ParametresArgon2 = ParametresArgon2 {
     m_kio: 8,
     t: 1,

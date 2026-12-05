@@ -72,9 +72,63 @@ Limites connues, assumées :
    l'implémentera (trousseau, TPM, FIDO2, PIV…). `coffre` n'en dépend pas.
 6. **Shamir non implémenté** : une part Shamir est vue comme une source qui
    rend un matériau ≥ 32 octets. Le partage/reconstruction viendra ailleurs.
-7. **Rotation et changement de verrous** (ajout, retrait, renouvellement de la
-   DEK) non implémentés : le format le permettra (nouvel en-tête, même DEK
-   réenveloppée), mais l'API n'existe pas encore.
+7. ~~**Rotation et changement de verrous** non implémentés.~~ **Résolu** :
+   voir « Rotation » ci-dessous (`src/coffre/rotation.rs`). Format v1
+   inchangé ; ce qui reste est listé dans cette section.
+
+## Rotation (ajout, retrait de verrous, renouvellement de la DEK)
+
+API sur un `Coffre` ouvert (`&self`, le coffre d'origine reste intact) :
+`ajouter_verrous`, `retirer_verrous`, `changer_verrous` (retrait et ajout en
+une fois, p. ex. nouvelle phrase de passe ou clé FIDO2 remplacée),
+`renouveler_dek`, `changer_verrous_et_dek` (révocation). Les trois premières
+gardent la DEK et rendent un `Coffre` sous un nouvel en-tête ; les deux
+dernières rendent un `Renouvellement` (coffre + entrées rechiffrées).
+
+- **Format v1 inchangé** : même `id_coffre`, groupe et politique ; nouveaux
+  `sel_kek` et nonce d'enveloppe ; les verrous conservés gardent sel et
+  paramètres Argon2id (même défi FIDO2/PIV), les ajoutés reçoivent un sel
+  neuf et sont sollicités en `Phase::Creation`. `non_regression_format_v1`
+  n'a pas changé ; un test fait tourner le vecteur figé et le relit.
+- **Preuve exigée** : en plus du coffre ouvert, une source pour **chaque**
+  verrou actuel (retirés compris) ; leur KEK doit redésenvelopper la DEK du
+  coffre ouvert (comparaison en temps constant, `CRYPTO_memcmp`). C'est ce
+  qui empêche d'envelopper la DEK sous le matériau faux d'un verrou conservé
+  (phrase mal retapée), donc un coffre illisible.
+- **Plancher** : l'ensemble résultant passe par `verrou::valider` avec la
+  politique du coffre ; tout résultat sous le plancher ou la politique est
+  refusé. Toutes les vérifications (retraits connus, ajouts nouveaux et
+  uniques — un identifiant retiré ne se réutilise pas —, plancher, Argon2id,
+  entrées du bon coffre, intactes et uniques) précèdent toute sollicitation.
+- **Relecture avant de rendre** : l'en-tête produit est resérialisé et relu
+  strictement, sa KEK redésenveloppe la DEK, chaque entrée rechiffrée est
+  redéchiffrée et comparée.
+- **Persistance** (la crate ne fait aucune E/S ; ordre exigé de l'appelant,
+  documenté dans `rotation.rs`) : même DEK → remplacement atomique de
+  l'en-tête seul (temporaire, `fsync`, renommage, `fsync` du dossier) ; l'ancien
+  et le nouvel en-tête ouvrent tous deux la même DEK, donc toute coupure
+  laisse un coffre lisible. Nouvelle DEK → écrire la nouvelle génération
+  entière (en-tête + toutes les entrées) à côté de l'ancienne, la rendre
+  durable, basculer d'un geste atomique, puis seulement effacer l'ancienne.
+- **Retrait ≠ révocation** : sans nouvelle DEK, une copie de l'ancien en-tête
+  s'ouvre encore avec les anciens verrous. Révoquer = `changer_verrous_et_dek`.
+
+Ce qui reste :
+- La couche de stockage qui applique l'ordre de persistance ci-dessus
+  (fichiers, `fsync`, bascule de génération) : hors de cette crate.
+- La crate ne peut pas vérifier que **toutes** les entrées sont passées au
+  renouvellement ; une entrée oubliée deviendrait illisible après la bascule.
+  Le stockage devra fournir l'inventaire complet (ou un index authentifié des
+  entrées, à concevoir).
+- Retirer un verrou **perdu** est impossible par construction (la preuve
+  exige tous les verrous actuels, et sans lui le coffre ne s'ouvre déjà
+  plus) : relève de la récupération (Shamir, écart 6).
+- Pas de changement de `Politique` ni de paramètres Argon2id d'un verrou
+  conservé (il faudrait le retirer et le rajouter sous un autre
+  identifiant) ; pas de rotation de l'identifiant du coffre.
+- Pas de garde contre l'usage concurrent (deux rotations depuis le même
+  coffre ouvert produisent deux générations valides ; c'est au stockage de
+  n'en accepter qu'une, p. ex. par comparaison-échange sur la génération).
 
 ## Construction et CI
 

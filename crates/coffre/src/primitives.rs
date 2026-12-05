@@ -96,6 +96,12 @@ pub(crate) fn argon2id(
     Ok(sortie)
 }
 
+/// Égalité de deux secrets en temps constant (`CRYPTO_memcmp`). Des
+/// longueurs différentes (publiques) rendent `false` sans comparer.
+pub(crate) fn egal_temps_constant(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && openssl::memcmp::eq(a, b)
+}
+
 /// SHA-256 (sert uniquement à condenser des identifiants publics).
 pub(crate) fn sha256(morceaux: &[&[u8]]) -> [u8; 32] {
     let mut h = Sha256::new();
@@ -243,6 +249,16 @@ mod tests {
         let cle = [0u8; 32];
         let nonce = [0u8; 12];
         assert!(aead_dechiffrer(&cle, &nonce, b"", &[0u8; 15]).is_err());
+    }
+
+    #[test]
+    fn egalite_temps_constant() {
+        assert!(egal_temps_constant(b"", b""));
+        assert!(egal_temps_constant(&[7; 32], &[7; 32]));
+        assert!(!egal_temps_constant(&[7; 32], &[7; 31]));
+        let mut autre = [7u8; 32];
+        autre[31] = 8;
+        assert!(!egal_temps_constant(&[7; 32], &autre));
     }
 
     #[test]

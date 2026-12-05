@@ -46,6 +46,10 @@ use crate::primitives::{self, Cle, TAILLE_CLE, TAILLE_NONCE};
 use crate::source::{DefiVerrou, Phase, SourceVerrou, TAILLE_MAX_MATERIAU, TAILLE_MIN_MATERIAU};
 use crate::verrou::{self, NomGroupe, Politique};
 
+mod rotation;
+
+pub use rotation::Renouvellement;
+
 const DOMAINE_FACTEUR: &[u8] = b"mayer/coffre/v1/facteur\0";
 const DOMAINE_KEK: &[u8] = b"mayer/coffre/v1/kek\0";
 const DOMAINE_ENVELOPPE: &[u8] = b"mayer/coffre/v1/enveloppe-dek\0";
@@ -120,17 +124,7 @@ impl Coffre {
         let corps = entete.corps();
         let kek = deriver_kek(&entete, &corps, sources, Phase::Creation)?;
         let dek = primitives::cle_aleatoire().map_err(|_| ErreurCoffre::AleaIndisponible)?;
-        let enveloppe = primitives::aead_chiffrer(
-            &kek,
-            &entete.nonce_enveloppe,
-            &concat(DOMAINE_ENVELOPPE, &corps),
-            dek.as_slice(),
-        )
-        .map_err(|_| ErreurCoffre::Chiffrement)?;
-        entete.dek_enveloppee = enveloppe
-            .as_slice()
-            .try_into()
-            .map_err(|_| ErreurCoffre::Chiffrement)?;
+        entete.dek_enveloppee = envelopper(&kek, &entete, &corps, &dek)?;
         Ok(Self { entete, dek })
     }
 
@@ -142,18 +136,7 @@ impl Coffre {
     ) -> Result<Self, ErreurCoffre> {
         let corps = entete.corps();
         let kek = deriver_kek(&entete, &corps, sources, Phase::Ouverture)?;
-        let dek = primitives::aead_dechiffrer(
-            &kek,
-            &entete.nonce_enveloppe,
-            &concat(DOMAINE_ENVELOPPE, &corps),
-            &entete.dek_enveloppee,
-        )
-        .map_err(|_| ErreurCoffre::OuvertureRefusee)?;
-        let dek: Cle = Zeroizing::new(
-            dek.as_slice()
-                .try_into()
-                .map_err(|_| ErreurCoffre::OuvertureRefusee)?,
-        );
+        let dek = desenvelopper(&kek, &entete, &corps)?;
         Ok(Self { entete, dek })
     }
 
@@ -224,6 +207,21 @@ fn deriver_kek(
     phase: Phase,
 ) -> Result<Cle, ErreurCoffre> {
     // 1. Appariement complet avant toute sollicitation.
+    let ordre = apparier(&entete.verrous, sources)?;
+    // 2. Facteurs, en ordre canonique.
+    let facteurs = solliciter(entete.id, &entete.verrous, sources, &ordre, phase)?;
+    // 3. KEK.
+    kek(entete, corps, facteurs.iter())
+}
+
+/// Vérifie que `sources` correspond exactement à `verrous` (une source par
+/// verrou, aucune en double ni en trop, déclarations identiques), sans
+/// solliciter aucune source. Rend, pour chaque verrou dans l'ordre de
+/// `verrous`, l'indice de sa source.
+fn apparier(
+    verrous: &[DescripteurVerrou],
+    sources: &[&mut dyn SourceVerrou],
+) -> Result<Vec<usize>, ErreurCoffre> {
     let mut par_id = BTreeMap::new();
     for (indice, s) in sources.iter().enumerate() {
         let d = s.declaration();
@@ -231,8 +229,8 @@ fn deriver_kek(
             return Err(ErreurCoffre::SourceEnDouble(d.id));
         }
     }
-    let mut ordre = Vec::with_capacity(entete.verrous.len());
-    for v in &entete.verrous {
+    let mut ordre = Vec::with_capacity(verrous.len());
+    for v in verrous {
         let attendu = v.declaration;
         let (indice, d) = par_id
             .remove(&attendu.id)
@@ -245,10 +243,20 @@ fn deriver_kek(
     if let Some((&id, _)) = par_id.iter().next() {
         return Err(ErreurCoffre::VerrouInattendu(id));
     }
+    Ok(ordre)
+}
 
-    // 2. Facteurs, en ordre canonique.
-    let mut ikm = Zeroizing::new(Vec::with_capacity(entete.verrous.len() * TAILLE_CLE));
-    for (v, indice) in entete.verrous.iter().zip(ordre) {
+/// Sollicite la source de chaque verrou (appariés par [`apparier`]) et rend
+/// les facteurs normalisés, dans l'ordre de `verrous`.
+fn solliciter(
+    id_coffre: IdCoffre,
+    verrous: &[DescripteurVerrou],
+    sources: &mut [&mut dyn SourceVerrou],
+    ordre: &[usize],
+    phase: Phase,
+) -> Result<Vec<Cle>, ErreurCoffre> {
+    let mut facteurs = Vec::with_capacity(verrous.len());
+    for (v, &indice) in verrous.iter().zip(ordre) {
         let d = v.declaration;
         let defi = DefiVerrou {
             id: d.id,
@@ -259,13 +267,60 @@ fn deriver_kek(
         let materiau = sources[indice]
             .materiau(&defi)
             .map_err(|erreur| ErreurCoffre::Source { id: d.id, erreur })?;
-        let f = facteur(entete.id, v, materiau.octets())?;
+        facteurs.push(facteur(id_coffre, v, materiau.octets())?);
+    }
+    Ok(facteurs)
+}
+
+/// KEK à partir des facteurs, fournis dans l'ordre canonique des verrous de
+/// l'en-tête.
+fn kek<'a>(
+    entete: &EnteteCoffre,
+    corps: &[u8],
+    facteurs: impl Iterator<Item = &'a Cle>,
+) -> Result<Cle, ErreurCoffre> {
+    let mut ikm = Zeroizing::new(Vec::with_capacity(entete.verrous.len() * TAILLE_CLE));
+    for f in facteurs {
         ikm.extend_from_slice(f.as_slice());
     }
-
-    // 3. KEK.
     primitives::hkdf_sha512(&entete.sel_kek, &ikm, &concat(DOMAINE_KEK, corps))
         .map_err(|_| ErreurCoffre::Chiffrement)
+}
+
+/// Enveloppe la DEK sous la KEK (données associées : domaine ‖ corps).
+fn envelopper(
+    kek: &Cle,
+    entete: &EnteteCoffre,
+    corps: &[u8],
+    dek: &Cle,
+) -> Result<[u8; TAILLE_DEK_ENVELOPPEE], ErreurCoffre> {
+    let enveloppe = primitives::aead_chiffrer(
+        kek,
+        &entete.nonce_enveloppe,
+        &concat(DOMAINE_ENVELOPPE, corps),
+        dek.as_slice(),
+    )
+    .map_err(|_| ErreurCoffre::Chiffrement)?;
+    enveloppe
+        .as_slice()
+        .try_into()
+        .map_err(|_| ErreurCoffre::Chiffrement)
+}
+
+/// Désenveloppe la DEK ; tout échec est rendu indistinctement.
+fn desenvelopper(kek: &Cle, entete: &EnteteCoffre, corps: &[u8]) -> Result<Cle, ErreurCoffre> {
+    let dek = primitives::aead_dechiffrer(
+        kek,
+        &entete.nonce_enveloppe,
+        &concat(DOMAINE_ENVELOPPE, corps),
+        &entete.dek_enveloppee,
+    )
+    .map_err(|_| ErreurCoffre::OuvertureRefusee)?;
+    Ok(Zeroizing::new(
+        dek.as_slice()
+            .try_into()
+            .map_err(|_| ErreurCoffre::OuvertureRefusee)?,
+    ))
 }
 
 /// Normalise le matériau d'un verrou en un facteur de 256 bits.
