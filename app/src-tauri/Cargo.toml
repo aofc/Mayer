@@ -1,0 +1,42 @@
+[package]
+name = "mayer-app"
+version = "0.1.0"
+edition = "2024"
+description = "Application desktop Mayer (Tauri 2) : fenêtre unique, terminal xterm.js, session de démonstration locale."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+[lib]
+# Bibliothèque séparée du binaire : la logique (session, pont vers filtre-vt)
+# se teste sans ouvrir de fenêtre.
+name = "mayer_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "mayer"
+path = "src/main.rs"
+
+[build-dependencies]
+# Génère le contexte Tauri (configuration, ACL compilée, ressources embarquées).
+tauri-build = { version = "=2.8.0", default-features = false }
+
+[dependencies]
+filtre-vt = { path = "../../crates/filtre-vt" }
+# Voir NOTES.md : fonctionnalités par défaut retirées (pas de `dynamic-acl`,
+# pas de `dbus`), seulement le moteur WebView (wry) et ce qu'il exige.
+tauri = { version = "=2.13.0", default-features = false, features = [
+    "wry",
+    "compression",
+    "common-controls-v6",
+    "x11",
+] }
+# Sérialisation des messages IPC (déjà une dépendance de tauri).
+serde = { version = "=1.0.229", features = ["derive"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

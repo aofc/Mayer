@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-redimensionner"
+description = "Enables the redimensionner command without any pre-configured scope."
+commands.allow = ["redimensionner"]
+
+[[permission]]
+identifier = "deny-redimensionner"
+description = "Denies the redimensionner command without any pre-configured scope."
+commands.deny = ["redimensionner"]
