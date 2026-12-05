@@ -7,14 +7,17 @@ use std::ffi::OsString;
 use std::path::Path;
 
 use crate::{
-    BacASableBuild, CapacitesTrousseau, CommandeBac, Connexion, DemandeCreation, Ecouteur, Erreur,
-    EtatSignature, Etiquette, ExigenceSignature, IdToken, Identifiant, InfoToken, NomPoint,
-    PolitiqueScellement, ResultatBac, Scelle, Secret32, SignatureLocale, SignatureSk, TokenFido2,
-    TransportIpc, Trousseau, Verification,
+    BacASableBuild, CapacitesTrousseau, CommandeBac, DemandeCreation, Erreur, EtatSignature,
+    Etiquette, ExigenceSignature, IdToken, Identifiant, InfoToken, PolitiqueScellement,
+    ResultatBac, Scelle, Secret32, SignatureLocale, SignatureSk, TokenFido2, Trousseau,
+    Verification,
 };
 // Linux : isolation réelle dans `isolation_linux`.
 #[cfg(not(target_os = "linux"))]
 use crate::{CapacitesIsolation, Isolation, ProcessusIsole, ProfilIsolation, RapportIsolation};
+// macOS : transport IPC réel dans `ipc_macos.rs`.
+#[cfg(not(target_os = "macos"))]
+use crate::{Connexion, Ecouteur, NomPoint, TransportIpc};
 
 /// Mécanismes prévus, par OS.
 #[cfg(target_os = "macos")]
@@ -22,7 +25,6 @@ mod pistes {
     pub const TROUSSEAU: &str = "Keychain + clé Secure Enclave, ACL liée à l'exigence de signature";
     pub const FIDO2: &str = "libfido2 (HID)";
     pub const ISOLATION: &str = "sandbox (profil) + hardened runtime";
-    pub const IPC: &str = "socket Unix dans un répertoire privé 0700";
     pub const SIGNATURE: &str = "codesign (SecStaticCodeCheckValidity + exigence d'équipe)";
     pub const BAC_A_SABLE: &str = "sandbox-exec avec profil généré";
 }
@@ -86,6 +88,7 @@ struct_native!(
     /// Isolation native (non implémentée).
     IsolationNative
 );
+#[cfg(not(target_os = "macos"))]
 struct_native!(
     /// Transport IPC natif (non implémenté).
     TransportIpcNatif
@@ -208,6 +211,7 @@ impl Isolation for IsolationNative {
     }
 }
 
+#[cfg(not(target_os = "macos"))]
 impl TransportIpc for TransportIpcNatif {
     fn ecouter(&self, _: &NomPoint) -> Result<Box<dyn Ecouteur>, Erreur> {
         Err(Erreur::non_implemente("TransportIpc::ecouter", pistes::IPC))
@@ -284,10 +288,13 @@ mod tests {
             assert!(r.unwrap_err().est_non_implemente());
         }
 
-        let ipc = TransportIpcNatif::nouveau();
-        let n = NomPoint::nouveau("coffre").unwrap();
-        assert!(ipc.ecouter(&n).err().unwrap().est_non_implemente());
-        assert!(ipc.connecter(&n).unwrap_err().est_non_implemente());
+        #[cfg(not(target_os = "macos"))]
+        {
+            let ipc = TransportIpcNatif::nouveau();
+            let n = NomPoint::nouveau("coffre").unwrap();
+            assert!(ipc.ecouter(&n).err().unwrap().est_non_implemente());
+            assert!(ipc.connecter(&n).unwrap_err().est_non_implemente());
+        }
 
         let sig = SignatureLocaleNative::nouveau();
         let x = ExigenceSignature {
