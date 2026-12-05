@@ -1,0 +1,27 @@
+[package]
+name = "flux-terminal"
+version = "0.1.0"
+edition = "2024"
+description = "Conduit entre un moteur SSH et l'interface : filtrage, découpage en trames, contre-pression, entrée protégée."
+# license = "À DÉCIDER"  -- licence non encore choisie, volontairement absente.
+publish = false
+
+# Synchrone, fils et primitives de `std` uniquement : aucun runtime asynchrone
+# (justification dans NOTES.md).
+[dependencies]
+# Filtre de sécurité du flux serveur et collage protégé (crate du workspace).
+filtre-vt = { path = "../filtre-vt" }
+
+[dev-dependencies]
+# Tests de propriétés ; même version que celle déjà résolue pour filtre-vt et
+# coffre (aucune crate nouvelle dans Cargo.lock).
+proptest = "=1.12.0"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+# Aucun `unwrap`/`expect` hors tests (voir clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
