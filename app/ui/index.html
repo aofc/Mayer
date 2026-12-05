@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Mayer</title>
+    <link rel="stylesheet" href="vendor/xterm/xterm.css" />
+    <link rel="stylesheet" href="style.css" />
+    <!-- Porteur du nonce de style : Tauri lui ajoute un nonce aléatoire à
+         chaque chargement (et l'ajoute à style-src) ; nonce-styles.js le
+         recopie sur les <style> que xterm.js crée. Doit rester vide. -->
+    <style id="porteur-nonce"></style>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <main id="terminal" aria-label="Terminal"></main>
+    <footer id="bandeau" role="status" aria-live="polite"></footer>
+  </body>
+</html>

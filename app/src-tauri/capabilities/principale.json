@@ -1,0 +1,7 @@
+{
+  "identifier": "principale",
+  "description": "Fenêtre principale : seulement les commandes de l'application, aucun plugin, aucun accès distant.",
+  "local": true,
+  "windows": ["principale"],
+  "permissions": ["allow-ouvrir-session", "allow-ecrire", "allow-redimensionner"]
+}
