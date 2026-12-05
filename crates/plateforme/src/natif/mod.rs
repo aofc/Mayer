@@ -1,12 +1,15 @@
 //! Implémentations natives pour l'OS de compilation.
 //!
 //! Réel aujourd'hui : [`ProtectionMemoireNative`] (Unix, Windows sauf
-//! exclusion WER) et [`IdentificationNative`] (Linux, macOS), ainsi que
-//! [`TransportIpcNatif`] sous Linux (module `linux`). Tout le reste
+//! exclusion WER), [`IdentificationNative`] (Linux, macOS),
+//! [`TransportIpcNatif`] sous Linux (module `linux`) et [`IsolationNative`]
+//! (Linux : Landlock + seccomp). Tout le reste
 //! renvoie [`crate::Erreur::NonImplemente`], jamais un faux succès.
 
 #[cfg(not(target_os = "linux"))]
 mod appelant;
+#[cfg(target_os = "linux")]
+mod isolation_linux;
 #[cfg(target_os = "linux")]
 mod linux;
 // Sous Linux, `TransportIpcNatif` vient de `linux` : la version non
@@ -27,11 +30,13 @@ mod memoire;
 #[cfg(not(target_os = "linux"))]
 pub use appelant::IdentificationNative;
 #[cfg(target_os = "linux")]
+pub use isolation_linux::{
+    ABI_LANDLOCK_MINIMALE, CapacitesLinux, DetailIsolation, IsolationNative, OptionsLancement,
+};
+#[cfg(target_os = "linux")]
 pub use linux::{IdentificationNative, ProtectionMemoireNative, TransportIpcNatif};
 #[cfg(not(target_os = "linux"))]
 pub use memoire::ProtectionMemoireNative;
+pub use non_implemente::{BacASableNatif, SignatureLocaleNative, TokenFido2Natif, TrousseauNatif};
 #[cfg(not(target_os = "linux"))]
-pub use non_implemente::TransportIpcNatif;
-pub use non_implemente::{
-    BacASableNatif, IsolationNative, SignatureLocaleNative, TokenFido2Natif, TrousseauNatif,
-};
+pub use non_implemente::{IsolationNative, TransportIpcNatif};
