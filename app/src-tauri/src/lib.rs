@@ -45,5 +45,13 @@ pub fn lancer() -> Result<(), tauri::Error> {
             .build()?;
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(contexte())
+}
+
+/// Le contexte Tauri compilé dans l'application. Un seul appel à
+/// `generate_context!` par crate : sous macOS, chaque appel embarque
+/// l'Info.plist sous le même symbole (`_EMBED_INFO_PLIST`), et un second
+/// appel (dans les tests) fait échouer l'édition de liens.
+pub(crate) fn contexte() -> tauri::Context<tauri::Wry> {
+    tauri::generate_context!()
 }

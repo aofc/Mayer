@@ -173,7 +173,7 @@ fn messages_serialises_pour_le_webview() {
 fn contexte_tauri_verrouille() {
     // Contexte réellement compilé dans l'application (configuration,
     // ressources embarquées après traitement par tauri-codegen).
-    let contexte: tauri::Context<tauri::Wry> = tauri::generate_context!();
+    let contexte = crate::contexte();
     let config = contexte.config();
     assert!(!config.app.with_global_tauri);
     assert!(config.app.windows.is_empty(), "fenêtre créée par le code");

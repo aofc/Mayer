@@ -420,8 +420,57 @@ mod tests {
         }
         let sddl = sddl.trim_end_matches('\0');
         let sid = UtilisateurJeton::courant().unwrap().sid_texte().unwrap();
+        // Windows abrège les SID connus en SDDL (Administrateur intégré :
+        // `LA`) : comparer à la forme qu'il donne lui-même à notre SID.
+        let sid = forme_sddl_du_sid(&sid);
         assert!(sddl.starts_with(&format!("O:{sid}D:P")), "{sddl}");
         assert_eq!(sddl.matches("(A;").count(), 1, "{sddl}");
         assert!(sddl.contains(&format!(";;;{sid})")), "{sddl}");
+    }
+
+    /// Le SID tel que Windows l'écrit en SDDL : aller-retour de `O:<sid>`.
+    fn forme_sddl_du_sid(sid: &str) -> String {
+        use windows_sys::Win32::Security::Authorization::ConvertSecurityDescriptorToStringSecurityDescriptorW;
+        use windows_sys::Win32::Security::OWNER_SECURITY_INFORMATION;
+
+        let entree: Vec<u16> = format!("O:{sid}").encode_utf16().chain([0]).collect();
+        let mut descripteur: PSECURITY_DESCRIPTOR = null_mut();
+        // SÉCURITÉ : chaîne terminée par un nul ; bloc LocalAlloc libéré plus bas.
+        let ok = unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                entree.as_ptr(),
+                SDDL_REVISION_1,
+                &mut descripteur,
+                null_mut(),
+            )
+        };
+        assert_ne!(ok, 0);
+        let mut texte: *mut u16 = null_mut();
+        let mut longueur = 0u32;
+        // SÉCURITÉ : descripteur valide ; `texte` reçoit une chaîne LocalAlloc.
+        let ok = unsafe {
+            ConvertSecurityDescriptorToStringSecurityDescriptorW(
+                descripteur,
+                SDDL_REVISION_1,
+                OWNER_SECURITY_INFORMATION,
+                &mut texte,
+                &mut longueur,
+            )
+        };
+        assert_ne!(ok, 0);
+        // SÉCURITÉ : `longueur` caractères lisibles (nul final compris).
+        let sortie = String::from_utf16_lossy(unsafe {
+            std::slice::from_raw_parts(texte, usize::try_from(longueur).unwrap())
+        });
+        // SÉCURITÉ : blocs LocalAlloc libérés une seule fois.
+        unsafe {
+            LocalFree(texte.cast());
+            LocalFree(descripteur);
+        }
+        sortie
+            .trim_end_matches('\0')
+            .strip_prefix("O:")
+            .expect("propriétaire en SDDL")
+            .to_owned()
     }
 }
