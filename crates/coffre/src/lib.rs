@@ -8,7 +8,8 @@
 //!   indépendantes, plancher (cet appareil + un secret + un autre objet
 //!   physique, 3 au minimum) et politiques de sous-coffres.
 //! - [`source`] : trait [`SourceVerrou`] que la plateforme implémentera.
-//! - [`Coffre`] : création, ouverture, chiffrement des entrées.
+//! - [`Coffre`] : création, ouverture, chiffrement des entrées, rotation
+//!   (ajout et retrait de verrous, renouvellement de la DEK).
 //! - [`EnteteCoffre`], [`EntreeChiffree`] : formats sérialisés versionnés.
 //!
 //! # Sous-coffres
@@ -37,7 +38,7 @@ pub mod verrou;
 #[cfg(test)]
 mod tests;
 
-pub use coffre::{Coffre, TAILLE_MAX_ENTREE};
+pub use coffre::{Coffre, Renouvellement, TAILLE_MAX_ENTREE};
 pub use entete::{
     DescripteurVerrou, EnteteCoffre, IdCoffre, MAGIQUE_ENTETE, ParametresArgon2, VERSION_ENTETE,
 };

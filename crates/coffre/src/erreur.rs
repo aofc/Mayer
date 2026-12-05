@@ -2,6 +2,7 @@
 
 use core::fmt;
 
+use crate::entree::IdEntree;
 use crate::source::ErreurSource;
 use crate::verrou::{ErreurPolitique, IdVerrou};
 
@@ -90,6 +91,14 @@ pub enum ErreurCoffre {
     Chiffrement,
     /// Format sérialisé invalide.
     Format(ErreurFormat),
+    /// Rotation : le verrou à retirer ne figure pas dans l'en-tête.
+    RetraitInconnu(IdVerrou),
+    /// Rotation : le verrou à ajouter figure déjà dans l'en-tête (même
+    /// s'il est retiré dans la même opération : un identifiant ne se
+    /// réutilise pas).
+    VerrouDejaPresent(IdVerrou),
+    /// Renouvellement de la DEK : deux entrées portent le même identifiant.
+    EntreeEnDouble(IdEntree),
 }
 
 impl fmt::Display for ErreurCoffre {
@@ -110,6 +119,9 @@ impl fmt::Display for ErreurCoffre {
             Self::IdEntreeInvalide => write!(f, "identifiant d'entrée invalide"),
             Self::Chiffrement => write!(f, "échec de chiffrement"),
             Self::Format(e) => write!(f, "format : {e}"),
+            Self::RetraitInconnu(id) => write!(f, "verrou à retirer inconnu : {id:?}"),
+            Self::VerrouDejaPresent(id) => write!(f, "verrou déjà présent : {id:?}"),
+            Self::EntreeEnDouble(id) => write!(f, "entrée en double : {:?}", id.as_str()),
         }
     }
 }
